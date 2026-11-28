@@ -1,9 +1,13 @@
 # NS2 Language Tool
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 ![NS2 Language Tool](assets/preview.jpg)
 
 Version **1.0 beta**. A kaiHEN homebrew for changing the Switch 2 system
 language and region independently.
+
+> **Note:** After changing the language, most system UI will not be applied. But new games and system applets will use the new language. On JP-only consoles with 23.0.1 firmware, a restart resets the system language to Japanese while the region stays.
 
 Language and region are separate settings. If a game does not support the
 selected language, it uses the region's default language.

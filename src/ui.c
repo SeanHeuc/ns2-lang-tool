@@ -1,8 +1,8 @@
 #include "ui.h"
-#include "logo_png.h"
+#include "logo_rgba.h"
 
 #include <math.h>
-#include <stb_image.h>
+#include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -195,15 +195,6 @@ static void text_right(Ui *ui, Canvas *canvas, int right, int y, const char *tex
                        int size, uint32_t color, bool bold) {
     font_draw(&ui->font, canvas, right - font_width(&ui->font, text, size), y,
               text, size, color, 0, bold);
-}
-
-static void premultiply_logo(unsigned char *pixels, int count) {
-    for (int i = 0; i < count; ++i) {
-        const unsigned alpha = pixels[i * 4 + 3];
-        pixels[i * 4 + 0] = (unsigned char)((pixels[i * 4 + 0] * alpha + 127) / 255);
-        pixels[i * 4 + 1] = (unsigned char)((pixels[i * 4 + 1] * alpha + 127) / 255);
-        pixels[i * 4 + 2] = (unsigned char)((pixels[i * 4 + 2] * alpha + 127) / 255);
-    }
 }
 
 static void composite_premul_px(Canvas *canvas, int x, int y,
@@ -590,25 +581,30 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
     }
 }
 
-bool ui_open(Ui *ui, char *error, size_t error_size) {
-    memset(&ui->logo, 0, sizeof(ui->logo));
-    if (!font_open(&ui->font, error, error_size))
-        return false;
+static void ui_boot_log(const char *text) {
+    mkdir("sdmc:/switch", 0700);
+    mkdir("sdmc:/switch/ns2-lang-tool", 0700);
+    FILE *file = fopen("sdmc:/switch/ns2-lang-tool/startup.log", "a");
+    if (!file) return;
+    fprintf(file, "%s\n", text);
+    fclose(file);
+}
 
-    int width = 0, height = 0, channels = 0;
-    unsigned char *pixels = stbi_load_from_memory(kLogoPng, (int)kLogoPngSize,
-                                                  &width, &height, &channels, 4);
-    if (pixels) {
-        premultiply_logo(pixels, width * height);
-        ui->logo.width = width;
-        ui->logo.height = height;
-        ui->logo.pixels = (uint32_t *)pixels;
+bool ui_open(Ui *ui, char *error, size_t error_size) {
+    ui_boot_log("  ui font begin");
+    if (!font_open(&ui->font, error, error_size)) {
+        ui_boot_log("  ui font failed");
+        return false;
     }
+    ui_boot_log("  ui font ok");
+    ui->logo.width = kLogoWidth;
+    ui->logo.height = kLogoHeight;
+    ui->logo.pixels = kLogoRgba;
+    ui_boot_log("  ui open done");
     return true;
 }
 
 void ui_close(Ui *ui) {
-    if (ui->logo.pixels) stbi_image_free(ui->logo.pixels);
     ui->logo.pixels = NULL;
     font_close(&ui->font);
 }

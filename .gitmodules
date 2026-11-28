@@ -1,0 +1,6 @@
+[submodule "third_party/kaihen"]
+	path = third_party/kaihen
+	url = https://github.com/ouncebrew/kaihen.git
+[submodule "third_party/stb"]
+	path = third_party/stb
+	url = https://github.com/nothings/stb.git

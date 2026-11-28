@@ -1,0 +1,94 @@
+# NS2 Language Tool
+
+Version **1.0 beta**. A kaiHEN homebrew for changing the Switch 2 system
+language and region independently.
+
+The UI is a native 1280×720 framebuffer interface. Text is rendered from the
+console's `pl:u` shared fonts with `stb_truetype`; no font atlas or SD-card
+font is required. `third_party/kaihen` and `third_party/stb` are git
+submodules, not copied headers.
+
+## What it does
+
+- Reads the current system language and region through the `set` service.
+- Lets the user choose a language and region independently.
+- Writes both through the HEN `set:sys` session:
+  - `set:sys` command 0: `LanguageCode` (8-byte string)
+  - `set:sys` command 57: `RegionCode` (u32)
+- Verifies the result with a readback and attempts to restore the original
+  pair if a write or verification fails.
+- Writes a small diagnostic log to `sdmc:/switch/ns2-lang-tool/last.log`.
+
+Language and region are separate settings. Changing region is not required to
+change the language. Region participates in system UI resource selection and
+can affect regional agreements, parental controls, and game content; the
+Nintendo eShop country is the Nintendo Account country, not this setting.
+
+Some system UI builds only ship Mals resources for a subset of language/region
+pairs. This app does not reject a pair: if the exact pair has no entry, the
+system UI uses its own fallback. The confirmation screen warns about this.
+
+## Controls
+
+```text
+↑ / ↓       move in the focused list
+← / →       switch between language and region
+A           open the confirmation
+B           reset target to current / cancel
+Y           re-read current settings
++           exit
+```
+
+## Build
+
+Requirements:
+
+- devkitPro devkitA64 (Switch 2 devkit)
+- libounce (installed as `$DEVKITPRO/libounce`)
+- Git submodules initialized
+
+```sh
+git submodule update --init --recursive
+export DEVKITPRO=$HOME/devkitpro/opt/devkitpro
+export PATH="$DEVKITPRO/devkitA64/bin:$DEVKITPRO/tools/bin:$PATH"
+make -j4
+```
+
+Output:
+
+```text
+dist/ns2-lang-tool.nro
+dist/ns2-lang-tool.nro.sha256
+```
+
+The submodules are pinned in `.gitmodules`. Update them explicitly when
+needed:
+
+```sh
+git submodule update --remote third_party/kaihen third_party/stb
+```
+
+## Layout
+
+```text
+src/main.c       framebuffer, input loop
+src/app.c        state machine, target selection, apply/rollback
+src/settings.c   kaiHEN session, set/set:sys IPC
+src/ui.c         framebuffer drawing and layout
+src/font.c       pl:u shared fonts + stb_truetype glyph cache
+```
+
+## Why this avoids the old ns2jb black screen
+
+The old ns2jb path changed only the language while the RPC host still held a
+retained FS endpoint. The Controller Applet then cold-opened a new Mals pack
+through that held FS state and hung before the game could start.
+
+This app runs under kaiHEN and uses HEN's `set:sys` clone. It never holds,
+swaps, or patches ns2jb's FS endpoint, so the Controller Applet opens Mals
+through the normal FS stack. It also writes the region you choose instead of
+deriving a region from the language.
+
+## License
+
+ISC. See `LICENSE` and `THIRD-PARTY-NOTICES.md`.

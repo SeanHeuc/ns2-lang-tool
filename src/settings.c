@@ -15,6 +15,7 @@ void settings_init(Settings *settings) {
 }
 
 void settings_close(Settings *settings) {
+    settings_end_write(settings);
     if (settings->have_get) serviceClose(&settings->get);
     if (settings->have_hen) serviceClose(&settings->hen);
     settings_init(settings);
@@ -117,16 +118,14 @@ bool settings_read(Settings *settings, Pair *pair, char *error, size_t error_siz
     return true;
 }
 
-static bool write_command(Settings *settings, uint32_t command,
-                          const void *data, size_t size,
-                          char *error, size_t error_size) {
-    if (!settings->ready) {
+bool settings_begin_write(Settings *settings, char *error, size_t error_size) {
+    settings_end_write(settings);
+    if (!settings->ready || !settings->have_hen) {
         if (error && error_size) snprintf(error, error_size, "settings are not open");
         return false;
     }
 
-    // A fresh set:sys clone per write keeps a failed command from leaving a
-    // reused session in a bad state.
+    // One fresh set:sys clone per apply transaction.
     Handle handle = INVALID_HANDLE;
     Result rc = henGetSettingsSession(&settings->hen, &handle);
     if (R_FAILED(rc))
@@ -135,19 +134,34 @@ static bool write_command(Settings *settings, uint32_t command,
         if (error && error_size) snprintf(error, error_size, "kaiHEN returned an invalid writer session");
         return false;
     }
+    serviceCreate(&settings->writer, handle);
+    settings->have_writer = true;
+    return true;
+}
 
-    Service writer;
-    serviceCreate(&writer, handle);
+void settings_end_write(Settings *settings) {
+    if (settings->have_writer) serviceClose(&settings->writer);
+    settings->have_writer = false;
+}
+
+static bool write_command(Settings *settings, uint32_t command,
+                          const void *data, size_t size,
+                          char *error, size_t error_size) {
+    if (!settings->ready || !settings->have_writer) {
+        if (error && error_size) snprintf(error, error_size, "set:sys writer is not open");
+        return false;
+    }
+
+    Result rc;
     if (size == 8) {
         uint64_t value;
         memcpy(&value, data, sizeof(value));
-        rc = serviceDispatchIn(&writer, command, value);
+        rc = serviceDispatchIn(&settings->writer, command, value);
     } else {
         uint32_t value;
         memcpy(&value, data, sizeof(value));
-        rc = serviceDispatchIn(&writer, command, value);
+        rc = serviceDispatchIn(&settings->writer, command, value);
     }
-    serviceClose(&writer);
 
     if (R_FAILED(rc))
         return fail(error, error_size,

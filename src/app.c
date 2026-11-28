@@ -236,6 +236,9 @@ static void apply(App *app) {
         snprintf(error, sizeof(error), "settings changed since confirmation");
     }
 
+    if (ok && !settings_begin_write(app->settings, error, sizeof(error)))
+        ok = false;
+
     if (ok) {
         attempted = true;
         // A same-value region write checks the writer before any pair changes.
@@ -330,6 +333,7 @@ static void apply(App *app) {
         log_line("apply failed");
     }
 
+    settings_end_write(app->settings);
     snprintf(app->state.status, sizeof(app->state.status), ok ? "Applied" : "Failed");
     app->state.busy = false;
     app->state.screen = SCREEN_RESULT;

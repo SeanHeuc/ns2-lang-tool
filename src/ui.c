@@ -205,8 +205,8 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
         "Nintendo Account, not this.",
     };
     int ny = y + 292;
-    for (size_t i = 0; i < sizeof(notes) / sizeof(notes[0]); ++i, ny += 17)
-        font_draw(&ui->font, canvas, x + 20, ny, notes[i], 11, COL_MUTED, w - 40, false);
+    for (size_t i = 0; i < sizeof(notes) / sizeof(notes[0]); ++i, ny += 18)
+        font_draw(&ui->font, canvas, x + 20, ny, notes[i], 12, COL_MUTED, w - 40, false);
 }
 
 static void draw_languages(Ui *ui, Canvas *canvas, const AppState *state) {
@@ -257,7 +257,7 @@ static void draw_languages(Ui *ui, Canvas *canvas, const AppState *state) {
         round_rect(canvas, track_x, thumb_y, 3, thumb_h, 2, rgba(120, 190, 235, 150));
     }
 
-    font_draw(&ui->font, canvas, x + 20, y + 494, "Language and region are independent.", 11,
+    font_draw(&ui->font, canvas, x + 20, y + 494, "Language and region are independent.", 12,
               COL_MUTED, 0, false);
 }
 
@@ -291,7 +291,7 @@ static void draw_regions(Ui *ui, Canvas *canvas, const AppState *state) {
     }
 
     font_draw(&ui->font, canvas, x + 20, y + 496,
-              "Used for system UI resources and ratings.", 10, COL_MUTED, w - 40, false);
+              "Used for system UI resources and ratings.", 11, COL_MUTED, w - 40, false);
 }
 
 static void draw_main(Ui *ui, Canvas *canvas, const AppState *state) {

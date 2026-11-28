@@ -100,4 +100,6 @@ deriving a region from the language.
 
 ## License
 
-ISC. See `LICENSE` and `THIRD-PARTY-NOTICES.md`.
+MIT. See `LICENSE` and `THIRD-PARTY-NOTICES.md`. The MIT license covers this
+project's own code and assets. The git submodules and devkit libraries retain
+their own licenses.

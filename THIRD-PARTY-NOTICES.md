@@ -1,5 +1,7 @@
 # Third-party notices
 
+The root MIT license does not replace the licenses of the components below.
+
 - **kaiHEN / libkaihen** — `third_party/kaihen` git submodule, ISC.
   Only the client API headers are compiled into this app; the HEN/RO service
   implementation is not part of the NRO.

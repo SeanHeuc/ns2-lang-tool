@@ -16,7 +16,6 @@ typedef struct {
 typedef struct {
     uint32_t value;
     const char *name;
-    const char *native;
     const char *detail;
 } RegionEntry;
 
@@ -28,6 +27,8 @@ enum {
 
 extern LanguageEntry kLanguages[LANGUAGE_COUNT];
 extern RegionEntry kRegions[REGION_COUNT];
+
+const char *region_localized(uint32_t region, const char *language);
 
 typedef enum {
     SCREEN_MAIN,

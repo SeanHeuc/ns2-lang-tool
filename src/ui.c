@@ -191,12 +191,6 @@ static const char *region_name(uint32_t value) {
     return "Unknown region";
 }
 
-static const char *region_native(uint32_t value) {
-    for (int i = 0; i < REGION_COUNT; ++i)
-        if (kRegions[i].value == value) return kRegions[i].native;
-    return "";
-}
-
 static int text_center_y(Ui *ui, int top, int height, int size, const char *text) {
     int text_top = 0, text_height = size;
     font_text_bounds(&ui->font, text, size, &text_top, &text_height);
@@ -302,13 +296,21 @@ static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
               text_center_y(ui, 28, 28, 12, "1.0 beta"), "1.0 beta", 12, COL_CYAN, 0, false);
 }
 
-static void region_text(uint32_t value, char *out, size_t size) {
-    const char *native = region_native(value);
-    const char *name = region_name(value);
-    if (native[0])
-        snprintf(out, size, "%s  %s", native, name);
-    else
-        snprintf(out, size, "%s", name);
+static const char *region_detail(uint32_t value) {
+    for (int i = 0; i < REGION_COUNT; ++i)
+        if (kRegions[i].value == value) return kRegions[i].detail;
+    return "";
+}
+
+static const char *region_display_name(Ui *ui, uint32_t value, const char *language) {
+    const char *localized = region_localized(value, language);
+    if (localized && localized[0] && font_has_glyphs(&ui->font, localized))
+        return localized;
+    return region_name(value);
+}
+
+static void region_text(Ui *ui, uint32_t value, const char *language, char *out, size_t size) {
+    snprintf(out, size, "%s", region_display_name(ui, value, language));
 }
 
 static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
@@ -326,10 +328,13 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
 
     font_draw(&ui->font, canvas, x + 20, y + 112, "REGION", 10, COL_MUTED, 0, false);
     dot(canvas, x + 20, y + 134, 7, COL_MUTED);
-    font_draw(&ui->font, canvas, x + 34, y + 128, region_native(state->current.region),
-              14, COL_SOFT, w - 54, false);
-    font_draw(&ui->font, canvas, x + 34, y + 150, region_name(state->current.region),
-              11, COL_MUTED, w - 54, false);
+    {
+        const char *localized = region_display_name(ui, state->current.region, state->current.language);
+        const char *english = region_name(state->current.region);
+        const char *second = strcmp(localized, english) == 0 ? region_detail(state->current.region) : english;
+        font_draw(&ui->font, canvas, x + 34, y + 128, localized, 14, COL_SOFT, w - 54, false);
+        font_draw(&ui->font, canvas, x + 34, y + 150, second, 11, COL_MUTED, w - 54, false);
+    }
 
     rect(canvas, x + 20, y + 174, w - 40, 1, COL_BORDER);
 
@@ -343,10 +348,13 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
 
     font_draw(&ui->font, canvas, x + 20, y + 280, "REGION", 10, COL_MUTED, 0, false);
     dot(canvas, x + 20, y + 302, 7, COL_PURPLE);
-    font_draw(&ui->font, canvas, x + 34, y + 296, region_native(state->target.region),
-              14, COL_SOFT, w - 54, false);
-    font_draw(&ui->font, canvas, x + 34, y + 318, region_name(state->target.region),
-              11, COL_MUTED, w - 54, false);
+    {
+        const char *localized = region_display_name(ui, state->target.region, state->target.language);
+        const char *english = region_name(state->target.region);
+        const char *second = strcmp(localized, english) == 0 ? region_detail(state->target.region) : english;
+        font_draw(&ui->font, canvas, x + 34, y + 296, localized, 14, COL_SOFT, w - 54, false);
+        font_draw(&ui->font, canvas, x + 34, y + 318, second, 11, COL_MUTED, w - 54, false);
+    }
 
     const bool changed = state->target.region != state->current.region ||
                          strcmp(state->target.language, state->current.language) != 0;
@@ -362,15 +370,16 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
                   "UNCHANGED", 10, COL_MUTED, 0, false);
     }
 
-    static const char notes[][32] = {
-        "Region selects system UI",
-        "resources, regional",
-        "agreements and ratings.",
+    static const char notes[][40] = {
+        "Each region has a default language.",
         "",
-        "eShop country follows your",
-        "Nintendo Account, not this.",
+        "Japan: Japanese",
+        "Americas: English (US)",
+        "Europe: English (UK)",
+        "Australia / NZ: English (UK)",
+        "Southeast Asia: English (US)",
     };
-    int ny = y + 388;
+    int ny = y + 374;
     for (size_t i = 0; i < sizeof(notes) / sizeof(notes[0]); ++i, ny += 18)
         font_draw(&ui->font, canvas, x + 20, ny, notes[i], 12, COL_MUTED, w - 40, false);
 }
@@ -462,8 +471,6 @@ static void draw_regions(Ui *ui, Canvas *canvas, const AppState *state) {
         if (current) dot(canvas, x + w - 28, ry + 28, 7, COL_GREEN);
     }
 
-    font_draw(&ui->font, canvas, x + 20, y + 496,
-              "Used for system UI resources and ratings.", 11, COL_MUTED, w - 40, false);
 }
 
 static void draw_main(Ui *ui, Canvas *canvas, const AppState *state) {
@@ -497,7 +504,7 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
              language_full(state->current.language), state->current.language);
     font_draw(&ui->font, canvas, left_x + 18, box_y + 70, line, 10, COL_MUTED, box_w - 36, false);
     font_draw(&ui->font, canvas, left_x + 18, box_y + 94, "REGION", 9, COL_DIM, 0, false);
-    region_text(state->current.region, line, sizeof(line));
+    region_text(ui, state->current.region, state->current.language, line, sizeof(line));
     font_draw(&ui->font, canvas, left_x + 18, box_y + 108, line, 11, COL_SOFT, box_w - 36, false);
 
     font_draw(&ui->font, canvas, right_x + 18, box_y + 10, "TARGET", 10, COL_CYAN, 0, false);
@@ -508,7 +515,7 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
              language_full(state->target.language), state->target.language);
     font_draw(&ui->font, canvas, right_x + 18, box_y + 70, line, 10, COL_MUTED, box_w - 36, false);
     font_draw(&ui->font, canvas, right_x + 18, box_y + 94, "REGION", 9, COL_DIM, 0, false);
-    region_text(state->target.region, line, sizeof(line));
+    region_text(ui, state->target.region, state->target.language, line, sizeof(line));
     font_draw(&ui->font, canvas, right_x + 18, box_y + 108, line, 11, COL_SOFT, box_w - 36, false);
 
     arrow_right(canvas, x + 372, box_y + box_h / 2, COL_CYAN);

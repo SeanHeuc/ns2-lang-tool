@@ -27,12 +27,62 @@ LanguageEntry kLanguages[LANGUAGE_COUNT] = {
 };
 
 RegionEntry kRegions[REGION_COUNT] = {
-    {0, "Japan", "日本", "Asia"},
-    {1, "Americas", "美洲", "North & South America"},
-    {2, "Europe", "欧洲", "Europe"},
-    {3, "Australia / NZ", "澳大利亚 / 新西兰", "Oceania"},
-    {4, "Southeast Asia", "东南亚", "Southeast Asia"},
+    {0, "Japan", "Asia"},
+    {1, "Americas", "North & South America"},
+    {2, "Europe", "Europe"},
+    {3, "Australia / NZ", "Oceania"},
+    {4, "Southeast Asia", "Southeast Asia"},
 };
+
+static const char kLocalizedRegions[LANGUAGE_COUNT][REGION_COUNT][96] = {
+    // ja
+    {"日本", "アメリカ", "ヨーロッパ", "オーストラリア / ニュージーランド", "東南アジア"},
+    // en-US
+    {"Japan", "Americas", "Europe", "Australia / NZ", "Southeast Asia"},
+    // en-GB
+    {"Japan", "Americas", "Europe", "Australia / NZ", "Southeast Asia"},
+    // zh-Hans
+    {"日本", "美洲", "欧洲", "澳大利亚 / 新西兰", "东南亚"},
+    // zh-Hant
+    {"日本", "美洲", "歐洲", "澳洲 / 紐西蘭", "東南亞"},
+    // ko
+    {"일본", "미주", "유럽", "오스트레일리아 / 뉴질랜드", "동남아시아"},
+    // fr
+    {"Japon", "Amériques", "Europe", "Australie / Nouvelle-Zélande", "Asie du Sud-Est"},
+    // de
+    {"Japan", "Amerika", "Europa", "Australien / Neuseeland", "Südostasien"},
+    // it
+    {"Giappone", "Americhe", "Europa", "Australia / Nuova Zelanda", "Sud-est asiatico"},
+    // es
+    {"Japón", "América", "Europa", "Australia / Nueva Zelanda", "Sudeste asiático"},
+    // es-419
+    {"Japón", "América", "Europa", "Australia / Nueva Zelanda", "Sudeste de Asia"},
+    // pt
+    {"Japão", "Américas", "Europa", "Austrália / Nova Zelândia", "Sudeste Asiático"},
+    // pt-BR
+    {"Japão", "Américas", "Europa", "Austrália / Nova Zelândia", "Sudeste Asiático"},
+    // ru
+    {"Япония", "Америка", "Европа", "Австралия / Новая Зеландия", "Юго-Восточная Азия"},
+    // nl
+    {"Japan", "Amerika", "Europa", "Australië / Nieuw-Zeeland", "Zuidoost-Azië"},
+    // pl
+    {"Japonia", "Ameryka", "Europa", "Australia / Nowa Zelandia", "Azja Południowo-Wschodnia"},
+    // th
+    {"ญี่ปุ่น", "อเมริกา", "ยุโรป", "ออสเตรเลีย / นิวซีแลนด์", "เอเชียตะวันออกเฉียงใต้"},
+    // fr-CA
+    {"Japon", "Amériques", "Europe", "Australie / Nouvelle-Zélande", "Asie du Sud-Est"},
+};
+
+const char *region_localized(uint32_t region, const char *language) {
+    int lang = -1, reg = -1;
+    for (int i = 0; i < LANGUAGE_COUNT; ++i)
+        if (strcmp(language, kLanguages[i].code) == 0) { lang = i; break; }
+    for (int i = 0; i < REGION_COUNT; ++i)
+        if (kRegions[i].value == region) { reg = i; break; }
+    if (lang < 0) lang = 1; // English (US)
+    if (reg < 0) return "Unknown region";
+    return kLocalizedRegions[lang][reg];
+}
 
 static bool pair_equal(const Pair *a, const Pair *b) {
     return a->region == b->region && strcmp(a->language, b->language) == 0;

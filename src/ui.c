@@ -1,8 +1,8 @@
 #include "ui.h"
+#include "debug.h"
 #include "logo_rgba.h"
 
 #include <math.h>
-#include <sys/stat.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -658,26 +658,17 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
     }
 }
 
-static void ui_boot_log(const char *text) {
-    mkdir("sdmc:/switch", 0700);
-    mkdir("sdmc:/switch/ns2-lang-tool", 0700);
-    FILE *file = fopen("sdmc:/switch/ns2-lang-tool/startup.log", "a");
-    if (!file) return;
-    fprintf(file, "%s\n", text);
-    fclose(file);
-}
-
 bool ui_open(Ui *ui, char *error, size_t error_size) {
-    ui_boot_log("  ui font begin");
+    debug_log("  ui font begin");
     if (!font_open(&ui->font, error, error_size)) {
-        ui_boot_log("  ui font failed");
+        debug_log("  ui font failed");
         return false;
     }
-    ui_boot_log("  ui font ok");
+    debug_log("  ui font ok");
     ui->logo.width = kLogoWidth;
     ui->logo.height = kLogoHeight;
     ui->logo.pixels = kLogoRgba;
-    ui_boot_log("  ui open done");
+    debug_log("  ui open done");
     return true;
 }
 

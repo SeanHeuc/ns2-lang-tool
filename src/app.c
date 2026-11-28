@@ -1,9 +1,9 @@
 #include "app.h"
+#include "debug.h"
 #include "settings.h"
 
 #include <stdio.h>
 #include <string.h>
-#include <sys/stat.h>
 
 LanguageEntry kLanguages[LANGUAGE_COUNT] = {
     {"ja", "Japanese", "日本語"},
@@ -117,15 +117,6 @@ static void pair_text(const Pair *pair, char *out, size_t size) {
              language_native(pair->language), pair->language, region_name(pair->region));
 }
 
-static void log_line(const char *text) {
-    mkdir("sdmc:/switch", 0700);
-    mkdir("sdmc:/switch/ns2-lang-tool", 0700);
-    FILE *file = fopen("sdmc:/switch/ns2-lang-tool/last.log", "a");
-    if (!file) return;
-    fprintf(file, "%s\n", text);
-    fclose(file);
-}
-
 void app_init(App *app, Settings *settings) {
     memset(app, 0, sizeof(*app));
     app->settings = settings;
@@ -138,7 +129,7 @@ static void set_error(App *app, const char *title, const char *detail) {
     snprintf(app->state.error, sizeof(app->state.error), "%s", detail);
     app->state.screen = SCREEN_ERROR;
     app->state.ready = false;
-    log_line(detail);
+    debug_log("%s", detail);
 }
 
 static void scroll_language(App *app) {
@@ -181,7 +172,7 @@ void app_refresh(App *app) {
 
     char text[128];
     pair_text(&pair, text, sizeof(text));
-    log_line(text);
+    debug_log("%s", text);
 }
 
 static void reset_targets(App *app) {
@@ -330,7 +321,7 @@ static void apply(App *app) {
                  "HOME and already-running software may keep the old text\n"
                  "until they reload. Games read the new language on launch.",
                  before_text, after_text);
-        log_line("apply ok");
+        debug_log("apply ok");
     } else {
         char original_error[192];
         snprintf(original_error, sizeof(original_error), "%s", error[0] ? error : "unknown error");
@@ -378,7 +369,7 @@ static void apply(App *app) {
         snprintf(app->state.result_detail, sizeof(app->state.result_detail),
                  "Before:  %s\nTarget:  %s\nError:   %s\n\n%s",
                  before_text, target_text, original_error, outcome);
-        log_line("apply failed");
+        debug_log("apply failed");
     }
 
     settings_end_write(app->settings);

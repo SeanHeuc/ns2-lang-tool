@@ -1,20 +1,11 @@
 #include "app.h"
+#include "debug.h"
 #include "settings.h"
 #include "ui.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <switch.h>
-#include <sys/stat.h>
-
-static void boot_log(const char *text) {
-    mkdir("sdmc:/switch", 0700);
-    mkdir("sdmc:/switch/ns2-lang-tool", 0700);
-    FILE *file = fopen("sdmc:/switch/ns2-lang-tool/startup.log", "a");
-    if (!file) return;
-    fprintf(file, "%s\n", text);
-    fclose(file);
-}
 
 static void display_size(u32 *width, u32 *height) {
     s32 display_w = 0, display_h = 0;
@@ -43,37 +34,32 @@ static void display_size(u32 *width, u32 *height) {
 }
 
 static bool try_display(Framebuffer *fb, u32 width, u32 height, u32 buffers) {
-    char line[96];
-    snprintf(line, sizeof(line), "try display %ux%u x%u", (unsigned)width,
-             (unsigned)height, (unsigned)buffers);
-    boot_log(line);
+    debug_log("try display %ux%u x%u", (unsigned)width, (unsigned)height,
+              (unsigned)buffers);
 
     NWindow *window = nwindowGetDefault();
     if (R_FAILED(nwindowSetDimensions(window, width, height))) {
-        boot_log("  nwindowSetDimensions failed");
+        debug_log("  nwindowSetDimensions failed");
         return false;
     }
     memset(fb, 0, sizeof(*fb));
     if (R_FAILED(framebufferCreate(fb, window, width, height,
                                    PIXEL_FORMAT_RGBA_8888, buffers))) {
-        boot_log("  framebufferCreate failed");
+        debug_log("  framebufferCreate failed");
         return false;
     }
     if (R_FAILED(framebufferMakeLinear(fb))) {
-        boot_log("  framebufferMakeLinear failed");
+        debug_log("  framebufferMakeLinear failed");
         framebufferClose(fb);
         return false;
     }
-    boot_log("  display ok");
+    debug_log("  display ok");
     return true;
 }
 
 static bool start_display(Framebuffer *fb, u32 *out_width, u32 *out_height) {
     display_size(out_width, out_height);
-    char line[96];
-    snprintf(line, sizeof(line), "display target %ux%u", (unsigned)*out_width,
-             (unsigned)*out_height);
-    boot_log(line);
+    debug_log("display target %ux%u", (unsigned)*out_width, (unsigned)*out_height);
 
     // Two images are required: with one image the display keeps the only
     // presented image, so the next framebufferBegin waits for a release that
@@ -114,41 +100,38 @@ static void fallback(const char *title, const char *detail) {
 }
 
 int main(void) {
-    boot_log("main start");
+    debug_log("main start");
 
     // Open pl:u and the embedded logo before the framebuffer. The 1080p
     // shadow buffer is several megabytes, and font mapping should not have to
     // compete with it for the applet heap.
-    boot_log("ui_open begin");
+    debug_log("ui_open begin");
     Ui ui;
     char error[192] = {0};
     if (!ui_open(&ui, error, sizeof(error))) {
-        boot_log("ui_open failed");
+        debug_log("ui_open failed");
         fallback("Font initialization failed", error);
         return 1;
     }
-    boot_log("ui_open ok");
+    debug_log("ui_open ok");
 
     Framebuffer fb;
     u32 fb_width = 1920, fb_height = 1080;
     if (!start_display(&fb, &fb_width, &fb_height)) {
-        boot_log("display init failed");
+        debug_log("display init failed");
         ui_close(&ui);
         fallback("Display initialization failed", "No settings were changed.");
         return 1;
     }
-    char line[96];
-    snprintf(line, sizeof(line), "display chosen %ux%u", (unsigned)fb_width,
-             (unsigned)fb_height);
-    boot_log(line);
+    debug_log("display chosen %ux%u", (unsigned)fb_width, (unsigned)fb_height);
 
-    boot_log("settings begin");
+    debug_log("settings begin");
     Settings settings;
     settings_init(&settings);
     App app;
     app_init(&app, &settings);
     app_refresh(&app);
-    boot_log("settings done");
+    debug_log("settings done");
 
     Event resolution_event;
     const bool have_resolution_event =
@@ -207,7 +190,7 @@ int main(void) {
 
         if (dirty) {
             static bool first_render = true;
-            if (first_render) boot_log("first render begin");
+            if (first_render) debug_log("first render begin");
             u32 stride = 0;
             uint32_t *pixels = (uint32_t *)framebufferBegin(&fb, &stride);
             if (pixels) {
@@ -217,7 +200,7 @@ int main(void) {
                 framebufferEnd(&fb);
                 dirty = false;
                 if (first_render) {
-                    boot_log("first render ok");
+                    debug_log("first render ok");
                     first_render = false;
                 }
             } else {

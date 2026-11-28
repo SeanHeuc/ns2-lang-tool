@@ -23,6 +23,10 @@ selected language, it uses the region's default language.
 | Y | Re-read the current settings |
 | + | Exit |
 
+## Debug logging
+
+Create `sdmc:/switch/ns2-lang-tool/debug.cfg` (the contents are ignored) to write `debug.log`. Without this file, the app creates no log files or folders.
+
 ## Build
 
 Requirements:

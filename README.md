@@ -15,7 +15,9 @@ submodules, not copied headers.
 - Writes both through the HEN `set:sys` session:
   - `set:sys` command 0: `LanguageCode` (8-byte string)
   - `set:sys` command 57: `RegionCode` (u32)
-- Verifies the result with a readback and attempts to restore the original
+- Re-reads the pair before writing and refuses if it changed after the
+  confirmation opened.
+- Verifies each write with a readback and attempts to restore the original
   pair if a write or verification fails.
 - Writes a small diagnostic log to `sdmc:/switch/ns2-lang-tool/last.log`.
 

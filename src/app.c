@@ -165,30 +165,90 @@ static void move_region(App *app, int delta) {
     snprintf(app->state.status, sizeof(app->state.status), "Target changed");
 }
 
+static bool verify_pair(App *app, const Pair *expected, const char *step,
+                        char *error, size_t error_size) {
+    Pair actual;
+    memset(&actual, 0, sizeof(actual));
+    if (!settings_read(app->settings, &actual, error, error_size))
+        return false;
+    if (!pair_equal(&actual, expected)) {
+        snprintf(error, error_size, "%s readback differs", step);
+        return false;
+    }
+    return true;
+}
+
+// Japanese is written before the region. The firmware accepts the
+// intermediate pair and this ordering also restores anomalous pairs.
+static bool move_to(App *app, const Pair *target, Pair *working,
+                    char *error, size_t error_size) {
+    Pair expected = *working;
+
+    if (strcmp(target->language, "ja") == 0 && strcmp(expected.language, "ja") != 0) {
+        snprintf(expected.language, sizeof(expected.language), "ja");
+        if (!settings_write_language(app->settings, "ja", error, error_size))
+            return false;
+        if (!verify_pair(app, &expected, "Japanese step", error, error_size))
+            return false;
+    }
+
+    if (expected.region != target->region) {
+        expected.region = target->region;
+        if (!settings_write_region(app->settings, expected.region, error, error_size))
+            return false;
+        if (!verify_pair(app, &expected, "region step", error, error_size))
+            return false;
+    }
+
+    if (strcmp(expected.language, target->language) != 0) {
+        snprintf(expected.language, sizeof(expected.language), "%s", target->language);
+        if (!settings_write_language(app->settings, expected.language, error, error_size))
+            return false;
+        if (!verify_pair(app, &expected, "language step", error, error_size))
+            return false;
+    }
+
+    *working = expected;
+    return true;
+}
+
 static void apply(App *app) {
     char error[192] = {0};
     const Pair before = app->state.current;
     const Pair target = app->state.target;
+    Pair working = before;
     app->state.screen = SCREEN_BUSY;
     app->state.busy = true;
     snprintf(app->state.status, sizeof(app->state.status), "Applying...");
 
     bool ok = true;
-    bool region_written = false;
-    bool language_written = false;
+    bool attempted = false;
+    bool changed_externally = false;
 
-    if (target.region != before.region) {
-        if (settings_write_region(app->settings, target.region, error, sizeof(error)))
-            region_written = true;
-        else
-            ok = false;
+    // Refuse to write over a pair that changed after the confirmation opened.
+    Pair current;
+    memset(&current, 0, sizeof(current));
+    if (!settings_read(app->settings, &current, error, sizeof(error))) {
+        ok = false;
+    } else if (!pair_equal(&current, &before)) {
+        ok = false;
+        changed_externally = true;
+        snprintf(error, sizeof(error), "settings changed since confirmation");
     }
-    if (ok && strcmp(target.language, before.language) != 0) {
-        if (settings_write_language(app->settings, target.language, error, sizeof(error)))
-            language_written = true;
-        else
-            ok = false;
+
+    if (ok) {
+        attempted = true;
+        // A same-value region write checks the writer before any pair changes.
+        if (before.region <= 6) {
+            if (!settings_write_region(app->settings, before.region, error, sizeof(error)))
+                ok = false;
+            else if (!verify_pair(app, &before, "region probe", error, sizeof(error)))
+                ok = false;
+        }
     }
+
+    if (ok && !move_to(app, &target, &working, error, sizeof(error)))
+        ok = false;
 
     Pair after;
     memset(&after, 0, sizeof(after));
@@ -197,7 +257,7 @@ static void apply(App *app) {
             ok = false;
         else if (!pair_equal(&after, &target)) {
             ok = false;
-            snprintf(error, sizeof(error), "settings readback differs from the target");
+            snprintf(error, sizeof(error), "final readback differs from the target");
         }
     }
 
@@ -223,26 +283,32 @@ static void apply(App *app) {
     } else {
         char original_error[192];
         snprintf(original_error, sizeof(original_error), "%s", error[0] ? error : "unknown error");
+
+        Pair actual;
+        memset(&actual, 0, sizeof(actual));
+        const bool have_actual = settings_read(app->settings, &actual, error, sizeof(error));
+        const bool rollback_needed = attempted &&
+            (!have_actual || !pair_equal(&actual, &before));
         bool rollback_ok = true;
-        if (region_written) {
+        if (rollback_needed) {
+            Pair restored = have_actual ? actual : working;
             char rollback_error[192] = {0};
-            if (!settings_write_region(app->settings, before.region, rollback_error, sizeof(rollback_error)))
-                rollback_ok = false;
-        }
-        if (language_written) {
-            char rollback_error[192] = {0};
-            if (!settings_write_language(app->settings, before.language, rollback_error, sizeof(rollback_error)))
-                rollback_ok = false;
+            rollback_ok = move_to(app, &before, &restored, rollback_error, sizeof(rollback_error));
+            if (rollback_ok) {
+                Pair check;
+                memset(&check, 0, sizeof(check));
+                if (!settings_read(app->settings, &check, rollback_error, sizeof(rollback_error)) ||
+                    !pair_equal(&check, &before))
+                    rollback_ok = false;
+            }
         }
 
-        Pair restored;
-        memset(&restored, 0, sizeof(restored));
-        if (!settings_read(app->settings, &restored, error, sizeof(error)))
-            rollback_ok = false;
-        else if (!pair_equal(&restored, &before))
-            rollback_ok = false;
+        if (rollback_needed) {
+            app->state.current = rollback_ok ? before : (have_actual ? actual : working);
+        } else {
+            app->state.current = have_actual ? actual : before;
+        }
 
-        app->state.current = restored.language[0] ? restored : before;
         app->state.target = target;
         app->state.language_index = find_language(app->state.target.language);
         app->state.region_index = find_region(app->state.target.region);
@@ -250,14 +316,17 @@ static void apply(App *app) {
         app->state.result_ok = false;
         snprintf(app->state.result_title, sizeof(app->state.result_title), "Apply failed");
 
+        const char *outcome = changed_externally
+            ? "Settings changed before the write; nothing was overwritten."
+            : !attempted ? "No settings were written."
+            : rollback_ok ? "The original pair was restored."
+                          : "The original pair could not be verified.";
         char before_text[128], target_text[128];
         pair_text(&before, before_text, sizeof(before_text));
         pair_text(&target, target_text, sizeof(target_text));
         snprintf(app->state.result_detail, sizeof(app->state.result_detail),
                  "Before:  %s\nTarget:  %s\nError:   %s\n\n%s",
-                 before_text, target_text, original_error,
-                 rollback_ok ? "The original pair was restored."
-                             : "The original pair could not be verified.");
+                 before_text, target_text, original_error, outcome);
         log_line("apply failed");
     }
 

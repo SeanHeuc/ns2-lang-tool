@@ -75,19 +75,17 @@ static bool start_display(Framebuffer *fb, u32 *out_width, u32 *out_height) {
              (unsigned)*out_height);
     boot_log(line);
 
-    if (try_display(fb, *out_width, *out_height, 1))
+    // Two images are required: with one image the display keeps the only
+    // presented image, so the next framebufferBegin waits for a release that
+    // never comes and libounce aborts with a fatal error.
+    if (try_display(fb, *out_width, *out_height, 2))
         return true;
     if (*out_width != 1280 || *out_height != 720) {
-        if (try_display(fb, 1280, 720, 1)) {
+        if (try_display(fb, 1280, 720, 2)) {
             *out_width = 1280;
             *out_height = 720;
             return true;
         }
-    }
-    if (try_display(fb, 1280, 720, 2)) {
-        *out_width = 1280;
-        *out_height = 720;
-        return true;
     }
     return false;
 }

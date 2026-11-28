@@ -36,6 +36,7 @@ bool font_open(Font *font, char *error, size_t error_size);
 void font_set_transform(float scale, int off_x, int off_y);
 void font_close(Font *font);
 int font_width(Font *font, const char *text, int size);
+void font_text_bounds(Font *font, const char *text, int size, int *top, int *height);
 bool font_has_glyphs(Font *font, const char *text);
 int font_line_height(Font *font, int size);
 int font_draw(Font *font, Canvas *canvas, int x, int y, const char *text,

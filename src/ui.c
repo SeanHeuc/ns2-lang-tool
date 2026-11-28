@@ -197,9 +197,10 @@ static const char *region_native(uint32_t value) {
     return "";
 }
 
-static int text_center_y(Ui *ui, int top, int height, int size) {
-    const int line = font_line_height(&ui->font, size);
-    return top + (height - line) / 2;
+static int text_center_y(Ui *ui, int top, int height, int size, const char *text) {
+    int text_top = 0, text_height = size;
+    font_text_bounds(&ui->font, text, size, &text_top, &text_height);
+    return top + (height - text_height) / 2 - text_top;
 }
 
 static void text_right(Ui *ui, Canvas *canvas, int right, int y, const char *text,
@@ -292,13 +293,13 @@ static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
     char hen[24];
     if (state->protocol) snprintf(hen, sizeof(hen), "HEN %u", (unsigned)state->protocol);
     else snprintf(hen, sizeof(hen), "HEN --");
-    font_draw(&ui->font, canvas, hen_x + 25, text_center_y(ui, 28, 28, 12),
+    font_draw(&ui->font, canvas, hen_x + 25, text_center_y(ui, 28, 28, 12, hen),
               hen, 12, COL_MUTED, 0, false);
 
     pill(canvas, version_x, 28, version_w, 28, rgba(28, 48, 76, 255));
     const int version_text_w = font_width(&ui->font, "1.0 beta", 12);
     font_draw(&ui->font, canvas, version_x + (version_w - version_text_w) / 2,
-              text_center_y(ui, 28, 28, 12), "1.0 beta", 12, COL_CYAN, 0, false);
+              text_center_y(ui, 28, 28, 12, "1.0 beta"), "1.0 beta", 12, COL_CYAN, 0, false);
 }
 
 static void region_text(uint32_t value, char *out, size_t size) {
@@ -351,11 +352,13 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
                          strcmp(state->target.language, state->current.language) != 0;
     if (changed) {
         pill(canvas, x + 20, y + 344, 96, 26, rgba(28, 66, 88, 255));
-        font_draw(&ui->font, canvas, x + 34, text_center_y(ui, y + 344, 26, 10),
+        font_draw(&ui->font, canvas, x + 34,
+                  text_center_y(ui, y + 344, 26, 10, "CHANGED"),
                   "CHANGED", 10, COL_CYAN, 0, false);
     } else {
         pill(canvas, x + 20, y + 344, 104, 26, rgba(32, 45, 64, 255));
-        font_draw(&ui->font, canvas, x + 34, text_center_y(ui, y + 344, 26, 10),
+        font_draw(&ui->font, canvas, x + 34,
+                  text_center_y(ui, y + 344, 26, 10, "UNCHANGED"),
                   "UNCHANGED", 10, COL_MUTED, 0, false);
     }
 
@@ -399,12 +402,13 @@ static void draw_languages(Ui *ui, Canvas *canvas, const AppState *state) {
             rect(canvas, x + 14, ry + 7, 3, 28, focus ? COL_CYAN : COL_MUTED);
         }
 
-        font_draw(&ui->font, canvas, x + 28, text_center_y(ui, ry, 42, 18),
-                  language_native(ui, kLanguages[index].code), 18,
-                  selected ? COL_TEXT : COL_SOFT, w - 120, true);
+        const char *native = language_native(ui, kLanguages[index].code);
+        font_draw(&ui->font, canvas, x + 28, text_center_y(ui, ry, 42, 18, native),
+                  native, 18, selected ? COL_TEXT : COL_SOFT, w - 120, true);
         const int code_w = font_width(&ui->font, kLanguages[index].code, 11);
         const int code_x = x + w - 20 - code_w;
-        font_draw(&ui->font, canvas, code_x, text_center_y(ui, ry, 42, 11),
+        font_draw(&ui->font, canvas, code_x,
+                  text_center_y(ui, ry, 42, 11, kLanguages[index].code),
                   kLanguages[index].code, 11, selected ? COL_CYAN : COL_DIM, 0, false);
         if (current) dot(canvas, code_x - 14, ry + 18, 6, COL_GREEN);
     }
@@ -445,12 +449,15 @@ static void draw_regions(Ui *ui, Canvas *canvas, const AppState *state) {
             rect(canvas, x + 14, ry + 10, 3, 44, focus ? COL_PURPLE : COL_MUTED);
         }
 
-        const int name_h = font_line_height(&ui->font, 16);
-        const int detail_h = font_line_height(&ui->font, 11);
-        const int block_y = ry + (64 - (name_h + 2 + detail_h)) / 2;
-        font_draw(&ui->font, canvas, x + 28, block_y, kRegions[i].name, 16,
+        int name_top = 0, name_h = 16, detail_top = 0, detail_h = 11;
+        font_text_bounds(&ui->font, kRegions[i].name, 16, &name_top, &name_h);
+        font_text_bounds(&ui->font, kRegions[i].detail, 11, &detail_top, &detail_h);
+        const int gap = 2;
+        const int block_top = ry + (64 - (name_h + gap + detail_h)) / 2;
+        font_draw(&ui->font, canvas, x + 28, block_top - name_top, kRegions[i].name, 16,
                   selected ? COL_TEXT : COL_SOFT, w - 76, true);
-        font_draw(&ui->font, canvas, x + 28, block_y + name_h + 2, kRegions[i].detail, 11,
+        font_draw(&ui->font, canvas, x + 28,
+                  block_top + name_h + gap - detail_top, kRegions[i].detail, 11,
                   selected ? COL_PURPLE : COL_DIM, w - 76, false);
         if (current) dot(canvas, x + w - 28, ry + 28, 7, COL_GREEN);
     }
@@ -577,10 +584,10 @@ static int footer_item(Ui *ui, Canvas *canvas, int x, int y, const char *key,
                        const char *label, uint32_t accent) {
     round_rect(canvas, x, y, 24, 22, 7, rgba(32, 48, 70, 255));
     const int key_w = font_width(&ui->font, key, 12);
-    font_draw(&ui->font, canvas, x + (24 - key_w) / 2, text_center_y(ui, y, 22, 12),
-              key, 12, accent, 0, true);
-    font_draw(&ui->font, canvas, x + 31, text_center_y(ui, y, 22, 12),
-              label, 12, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, x + (24 - key_w) / 2,
+              text_center_y(ui, y, 22, 12, key), key, 12, accent, 0, true);
+    font_draw(&ui->font, canvas, x + 31,
+              text_center_y(ui, y, 22, 12, label), label, 12, COL_MUTED, 0, false);
     return x + 31 + font_width(&ui->font, label, 12) + 18;
 }
 
@@ -634,8 +641,8 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
         const int sw = font_width(&ui->font, status, 11);
         const int sx = 1280 - 40 - sw;
         dot(canvas, sx - 14, 687, 6, status_color);
-        font_draw(&ui->font, canvas, sx, text_center_y(ui, 660, 60, 11),
-                  status, 11, COL_MUTED, 0, false);
+        font_draw(&ui->font, canvas, sx,
+                  text_center_y(ui, 660, 60, 11, status), status, 11, COL_MUTED, 0, false);
     }
 }
 

@@ -219,6 +219,37 @@ int font_width(Font *font, const char *text, int size) {
     return (int)lroundf((float)widest / g_scale);
 }
 
+void font_text_bounds(Font *font, const char *text, int size, int *out_top, int *out_height) {
+    const int pixel_size = (int)lroundf((float)size * g_scale);
+    int baseline = 0, line = pixel_size;
+    metrics_for(font, pixel_size, &baseline, &line);
+    int top = baseline, bottom = baseline;
+    bool any = false;
+    const size_t length = strlen(text);
+    for (size_t at = 0; at < length;) {
+        const uint32_t cp = next_codepoint(text, length, &at);
+        if (cp == '\n') break;
+        const FontGlyph *g = glyph(font, face_for(font, cp), cp, pixel_size);
+        if (!g || g->height <= 0) continue;
+        const int gt = baseline + g->yoff;
+        const int gb = gt + g->height;
+        if (!any) {
+            top = gt;
+            bottom = gb;
+            any = true;
+        } else {
+            if (gt < top) top = gt;
+            if (gb > bottom) bottom = gb;
+        }
+    }
+    if (!any) {
+        top = 0;
+        bottom = pixel_size;
+    }
+    *out_top = (int)lroundf((float)top / g_scale);
+    *out_height = (int)lroundf((float)(bottom - top) / g_scale);
+}
+
 int font_draw(Font *font, Canvas *canvas, int x, int y, const char *text,
               int size, uint32_t color, int max_width, bool bold) {
     const int pixel_size = (int)lroundf((float)size * g_scale);

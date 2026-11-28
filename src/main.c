@@ -34,9 +34,9 @@ static void display_size(u32 *width, u32 *height) {
         }
     }
 
-    // The CPU renderer caps at 1080p. Handheld is native; a 4K TV gets a clean
-    // 2x scale from the compositor instead of a blurry 720p upscale.
-    if (*width > 1920 || *height > 1080) {
+    // Render at the display's native size up to 1440p. A 4K output falls
+    // back to 1080p so the compositor scales by an integer 2x.
+    if (*width > 2560 || *height > 1440) {
         *width = 1920;
         *height = 1080;
     }
@@ -80,6 +80,13 @@ static bool start_display(Framebuffer *fb, u32 *out_width, u32 *out_height) {
     // never comes and libounce aborts with a fatal error.
     if (try_display(fb, *out_width, *out_height, 2))
         return true;
+    if (*out_width != 1920 || *out_height != 1080) {
+        if (try_display(fb, 1920, 1080, 2)) {
+            *out_width = 1920;
+            *out_height = 1080;
+            return true;
+        }
+    }
     if (*out_width != 1280 || *out_height != 720) {
         if (try_display(fb, 1280, 720, 2)) {
             *out_width = 1280;

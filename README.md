@@ -4,9 +4,9 @@ Version **1.0 beta**. A kaiHEN homebrew for changing the Switch 2 system
 language and region independently.
 
 The UI is laid out in a 1280×720 logical space and rendered into a framebuffer
-that follows the console's default display resolution, capped at 1920×1080.
-Handheld mode is native 1080p; a 4K TV output is a clean 2x scale by the
-compositor. Rounded shapes use analytic anti-aliasing, and text is rasterized
+that follows the console's default display resolution, up to 2560×1440.
+Handheld and 1440p outputs are native; a 4K output falls back to 1080p, which
+the compositor scales by 2x. Rounded shapes use analytic anti-aliasing, and text is rasterized
 from the console's `pl:u` shared fonts at the output pixel size with
 `stb_truetype`. The supplied logo is embedded as premultiplied RGBA generated
 from `assets/logo.png`; no image decoder is linked into the NRO. No font atlas

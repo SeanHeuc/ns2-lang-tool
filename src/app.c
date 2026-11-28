@@ -31,9 +31,7 @@ RegionEntry kRegions[REGION_COUNT] = {
     {1, "Americas", "美洲", "North & South America"},
     {2, "Europe", "欧洲", "Europe"},
     {3, "Australia / NZ", "澳大利亚 / 新西兰", "Oceania"},
-    {4, "Hong Kong / Taiwan / Korea", "香港 / 台湾 / 韩国", "East Asia"},
-    {5, "China", "中国", "Mainland China"},
-    {6, "Thailand", "泰国", "Southeast Asia"},
+    {4, "Southeast Asia", "东南亚", "Southeast Asia"},
 };
 
 static bool pair_equal(const Pair *a, const Pair *b) {
@@ -242,7 +240,7 @@ static void apply(App *app) {
     if (ok) {
         attempted = true;
         // A same-value region write checks the writer before any pair changes.
-        if (before.region <= 6) {
+        if (before.region <= 4) {
             if (!settings_write_region(app->settings, before.region, error, sizeof(error)))
                 ok = false;
             else if (!verify_pair(app, &before, "region probe", error, sizeof(error)))

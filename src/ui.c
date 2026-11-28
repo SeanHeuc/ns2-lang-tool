@@ -435,24 +435,24 @@ static void draw_regions(Ui *ui, Canvas *canvas, const AppState *state) {
 
     const int list_y = y + 64;
     for (int i = 0; i < REGION_COUNT; ++i) {
-        const int ry = list_y + i * 60;
+        const int ry = list_y + i * 72;
         const bool selected = i == state->region_index;
         const bool current = kRegions[i].value == state->current.region;
 
         if (selected) {
-            round_rect(canvas, x + 14, ry, w - 28, 54, 10,
+            round_rect(canvas, x + 14, ry, w - 28, 64, 10,
                        focus ? rgba(46, 40, 78, 255) : rgba(31, 38, 60, 255));
-            rect(canvas, x + 14, ry + 9, 3, 36, focus ? COL_PURPLE : COL_MUTED);
+            rect(canvas, x + 14, ry + 10, 3, 44, focus ? COL_PURPLE : COL_MUTED);
         }
 
         const int name_h = font_line_height(&ui->font, 16);
         const int detail_h = font_line_height(&ui->font, 11);
-        const int block_y = ry + (54 - (name_h + 2 + detail_h)) / 2;
+        const int block_y = ry + (64 - (name_h + 2 + detail_h)) / 2;
         font_draw(&ui->font, canvas, x + 28, block_y, kRegions[i].name, 16,
                   selected ? COL_TEXT : COL_SOFT, w - 76, true);
         font_draw(&ui->font, canvas, x + 28, block_y + name_h + 2, kRegions[i].detail, 11,
                   selected ? COL_PURPLE : COL_DIM, w - 76, false);
-        if (current) dot(canvas, x + w - 28, ry + 24, 7, COL_GREEN);
+        if (current) dot(canvas, x + w - 28, ry + 28, 7, COL_GREEN);
     }
 
     font_draw(&ui->font, canvas, x + 20, y + 496,

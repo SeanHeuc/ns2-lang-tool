@@ -22,7 +22,7 @@ typedef struct {
 
 enum {
     LANGUAGE_COUNT = 18,
-    REGION_COUNT = 7,
+    REGION_COUNT = 5,
     LANGUAGE_VISIBLE = 9,
 };
 

@@ -1,6 +1,8 @@
 #include "ui.h"
+#include "logo_png.h"
 
 #include <math.h>
+#include <stb_image.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -195,25 +197,78 @@ static void text_right(Ui *ui, Canvas *canvas, int right, int y, const char *tex
               text, size, color, 0, bold);
 }
 
-static void draw_logo(Ui *ui, Canvas *canvas, int x, int y) {
-    const int stroke = 2;
-    const int back_w = 40, back_h = 48, radius = 9;
-    const int front_x = x + 24, front_y = y + 12;
-    const int front_w = 40, front_h = 48;
+static void premultiply_logo(unsigned char *pixels, int count) {
+    for (int i = 0; i < count; ++i) {
+        const unsigned alpha = pixels[i * 4 + 3];
+        pixels[i * 4 + 0] = (unsigned char)((pixels[i * 4 + 0] * alpha + 127) / 255);
+        pixels[i * 4 + 1] = (unsigned char)((pixels[i * 4 + 1] * alpha + 127) / 255);
+        pixels[i * 4 + 2] = (unsigned char)((pixels[i * 4 + 2] * alpha + 127) / 255);
+    }
+}
 
-    round_rect(canvas, x, y, back_w, back_h, radius, COL_SOFT);
-    round_rect(canvas, x + stroke, y + stroke, back_w - 2 * stroke, back_h - 2 * stroke,
-               radius - stroke, COL_HEADER);
-    font_draw(&ui->font, canvas, x + 6, y + 12, "文", 17, COL_TEXT, 0, true);
+static void composite_premul_px(Canvas *canvas, int x, int y,
+                                unsigned r, unsigned g, unsigned b, unsigned alpha) {
+    if (x < 0 || x >= canvas->width || y < 0 || y >= canvas->height || !alpha) return;
+    uint32_t *dst = &canvas->pixels[y * canvas->stride + x];
+    const unsigned inv = 255 - alpha;
+    unsigned dr = (((*dst >> 0) & 255) * inv + 127) / 255;
+    unsigned dg = (((*dst >> 8) & 255) * inv + 127) / 255;
+    unsigned db = (((*dst >> 16) & 255) * inv + 127) / 255;
+    dr += r; dg += g; db += b;
+    if (dr > 255) dr = 255;
+    if (dg > 255) dg = 255;
+    if (db > 255) db = 255;
+    *dst = rgba((int)dr, (int)dg, (int)db, 255);
+}
 
-    // The front card covers the back card's right edge, like the source mark.
-    round_rect(canvas, front_x, front_y, front_w, front_h, radius, COL_HEADER);
-    round_rect(canvas, front_x, front_y, front_w, front_h, radius, COL_SOFT);
-    round_rect(canvas, front_x + stroke, front_y + stroke,
-               front_w - 2 * stroke, front_h - 2 * stroke, radius - stroke, COL_HEADER);
-    const int mark_w = font_width(&ui->font, "A", 20);
-    font_draw(&ui->font, canvas, front_x + (front_w - mark_w) / 2, front_y + 12,
-              "A", 20, COL_TEXT, 0, true);
+static void draw_image(Canvas *canvas, const Image *image, int x, int y, int w, int h) {
+    if (!image || !image->pixels || image->width <= 0 || image->height <= 0 || w <= 0 || h <= 0)
+        return;
+
+    const int px = sx(x), py = sy(y);
+    const int pw = sx(x + w) - px;
+    const int ph = sy(y + h) - py;
+    if (pw <= 0 || ph <= 0) return;
+
+    for (int dy = 0; dy < ph; ++dy) {
+        const float v = ((float)dy + 0.5f) * (float)image->height / (float)ph - 0.5f;
+        int y0 = (int)floorf(v);
+        float fy = v - (float)y0;
+        if (y0 < 0) { y0 = 0; fy = 0.0f; }
+        int y1 = y0 + 1;
+        if (y1 >= image->height) { y1 = image->height - 1; fy = 0.0f; }
+
+        for (int dx = 0; dx < pw; ++dx) {
+            const float u = ((float)dx + 0.5f) * (float)image->width / (float)pw - 0.5f;
+            int x0 = (int)floorf(u);
+            float fx = u - (float)x0;
+            if (x0 < 0) { x0 = 0; fx = 0.0f; }
+            int x1 = x0 + 1;
+            if (x1 >= image->width) { x1 = image->width - 1; fx = 0.0f; }
+
+            const uint32_t p00 = image->pixels[y0 * image->width + x0];
+            const uint32_t p10 = image->pixels[y0 * image->width + x1];
+            const uint32_t p01 = image->pixels[y1 * image->width + x0];
+            const uint32_t p11 = image->pixels[y1 * image->width + x1];
+            const float w00 = (1.0f - fx) * (1.0f - fy);
+            const float w10 = fx * (1.0f - fy);
+            const float w01 = (1.0f - fx) * fy;
+            const float w11 = fx * fy;
+
+            const float alpha = ((p00 >> 24) & 255) * w00 + ((p10 >> 24) & 255) * w10 +
+                                ((p01 >> 24) & 255) * w01 + ((p11 >> 24) & 255) * w11;
+            if (alpha <= 0.5f) continue;
+            const float r = ((p00 >> 0) & 255) * w00 + ((p10 >> 0) & 255) * w10 +
+                            ((p01 >> 0) & 255) * w01 + ((p11 >> 0) & 255) * w11;
+            const float g = ((p00 >> 8) & 255) * w00 + ((p10 >> 8) & 255) * w10 +
+                            ((p01 >> 8) & 255) * w01 + ((p11 >> 8) & 255) * w11;
+            const float b = ((p00 >> 16) & 255) * w00 + ((p10 >> 16) & 255) * w10 +
+                            ((p01 >> 16) & 255) * w01 + ((p11 >> 16) & 255) * w11;
+            composite_premul_px(canvas, px + dx, py + dy,
+                                (unsigned)(r + 0.5f), (unsigned)(g + 0.5f),
+                                (unsigned)(b + 0.5f), (unsigned)(alpha + 0.5f));
+        }
+    }
 }
 
 static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
@@ -222,7 +277,7 @@ static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
     rect(canvas, 0, 3, 1280, 89, COL_HEADER);
     rect(canvas, 0, 92, 1280, 1, COL_BORDER);
 
-    draw_logo(ui, canvas, 36, 15);
+    draw_image(canvas, &ui->logo, 32, 10, 72, 72);
 
     font_draw(&ui->font, canvas, 116, 20, "NS2 Language Tool", 30, COL_TEXT, 0, true);
     font_draw(&ui->font, canvas, 116, 59, "System language & region", 12, COL_MUTED, 0, false);
@@ -536,10 +591,25 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
 }
 
 bool ui_open(Ui *ui, char *error, size_t error_size) {
-    return font_open(&ui->font, error, error_size);
+    memset(&ui->logo, 0, sizeof(ui->logo));
+    if (!font_open(&ui->font, error, error_size))
+        return false;
+
+    int width = 0, height = 0, channels = 0;
+    unsigned char *pixels = stbi_load_from_memory(kLogoPng, (int)kLogoPngSize,
+                                                  &width, &height, &channels, 4);
+    if (pixels) {
+        premultiply_logo(pixels, width * height);
+        ui->logo.width = width;
+        ui->logo.height = height;
+        ui->logo.pixels = (uint32_t *)pixels;
+    }
+    return true;
 }
 
 void ui_close(Ui *ui) {
+    if (ui->logo.pixels) stbi_image_free(ui->logo.pixels);
+    ui->logo.pixels = NULL;
     font_close(&ui->font);
 }
 

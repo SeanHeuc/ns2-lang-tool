@@ -15,7 +15,7 @@ CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror \
 LDFLAGS := $(ARCH) -specs=$(LIBOUNCE)/switch.specs -Wl,--gc-sections \
 	-Wl,-Map,$(BUILD)/$(TARGET).map
 LIBS := -L$(LIBOUNCE)/lib -lounce_core -lm
-SOURCES := src/main.c src/app.c src/settings.c src/ui.c src/font.c
+SOURCES := src/main.c src/app.c src/settings.c src/ui.c src/font.c src/image.c
 OBJECTS := $(patsubst src/%.c,$(BUILD)/%.o,$(SOURCES))
 
 all: $(OUT)/$(TARGET).nro

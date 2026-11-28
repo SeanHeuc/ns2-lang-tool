@@ -8,7 +8,8 @@ that follows the console's default display resolution, capped at 1920×1080.
 Handheld mode is native 1080p; a 4K TV output is a clean 2x scale by the
 compositor. Rounded shapes use analytic anti-aliasing, and text is rasterized
 from the console's `pl:u` shared fonts at the output pixel size with
-`stb_truetype`. No font atlas or SD-card font is required.
+`stb_truetype`. The supplied logo is embedded as a PNG and drawn with alpha;
+`stb_image` decodes it at startup. No font atlas or SD-card font is required.
 `third_party/kaihen` and `third_party/stb` are git submodules, not copied
 headers.
 
@@ -80,8 +81,10 @@ git submodule update --remote third_party/kaihen third_party/stb
 src/main.c       framebuffer, input loop
 src/app.c        state machine, target selection, apply/rollback
 src/settings.c   kaiHEN session, set/set:sys IPC
-src/ui.c         scaled layout, anti-aliased shapes, vector logo
+src/ui.c         scaled layout, anti-aliased shapes, logo compositing
 src/font.c       pl:u shared fonts + stb_truetype glyph cache
+src/image.c      stb_image implementation for the embedded logo
+src/logo_png.h   embedded copy of assets/logo.png
 ```
 
 ## Why this avoids the old ns2jb black screen

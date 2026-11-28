@@ -17,7 +17,14 @@ static inline uint32_t rgba(int r, int g, int b, int a) {
 }
 
 typedef struct {
+    int width;
+    int height;
+    uint32_t *pixels;
+} Image;
+
+typedef struct {
     Font font;
+    Image logo;
 } Ui;
 
 bool ui_open(Ui *ui, char *error, size_t error_size);

@@ -143,7 +143,9 @@ bool font_open(Font *font, char *error, size_t error_size) {
         memset(&face, 0, sizeof(face));
         face.data = (const unsigned char *)data.address;
         face.size = data.size;
-        if (!stbtt_InitFont(&face.info, face.data, 0)) continue;
+        const int offset = stbtt_GetFontOffsetForIndex(face.data, 0);
+        if (offset < 0) continue;
+        if (!stbtt_InitFont(&face.info, face.data, offset)) continue;
         face.ready = true;
         font->faces[font->face_count++] = face;
     }
@@ -168,6 +170,24 @@ int font_line_height(Font *font, int size) {
     int baseline = 0, height = size;
     metrics_for(font, size, &baseline, &height);
     return height;
+}
+
+bool font_has_glyphs(Font *font, const char *text) {
+    const size_t length = strlen(text);
+    for (size_t at = 0; at < length;) {
+        const uint32_t cp = next_codepoint(text, length, &at);
+        if (cp == '\n') continue;
+        bool found = false;
+        for (int i = 0; i < font->face_count; ++i) {
+            if (font->faces[i].ready &&
+                stbtt_FindGlyphIndex(&font->faces[i].info, (int)cp) != 0) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) return false;
+    }
+    return true;
 }
 
 int font_width(Font *font, const char *text, int size) {

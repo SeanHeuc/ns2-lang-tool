@@ -35,6 +35,7 @@ typedef struct {
 bool font_open(Font *font, char *error, size_t error_size);
 void font_close(Font *font);
 int font_width(Font *font, const char *text, int size);
+bool font_has_glyphs(Font *font, const char *text);
 int font_line_height(Font *font, int size);
 int font_draw(Font *font, Canvas *canvas, int x, int y, const char *text,
               int size, uint32_t color, int max_width, bool bold);

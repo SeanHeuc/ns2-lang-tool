@@ -102,9 +102,12 @@ static void dim(Canvas *canvas) {
     }
 }
 
-static const char *language_native(const char *code) {
-    for (int i = 0; i < LANGUAGE_COUNT; ++i)
-        if (strcmp(code, kLanguages[i].code) == 0) return kLanguages[i].native;
+static const char *language_native(Ui *ui, const char *code) {
+    for (int i = 0; i < LANGUAGE_COUNT; ++i) {
+        if (strcmp(code, kLanguages[i].code) != 0) continue;
+        if (font_has_glyphs(&ui->font, kLanguages[i].native)) return kLanguages[i].native;
+        return kLanguages[i].name;
+    }
     return code[0] ? code : "Unknown";
 }
 
@@ -161,7 +164,7 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
     card(canvas, x, y, w, h, COL_BORDER);
 
     font_draw(&ui->font, canvas, x + 20, y + 18, "CURRENT", 11, COL_MUTED, 0, false);
-    font_draw(&ui->font, canvas, x + 20, y + 34, language_native(state->current.language),
+    font_draw(&ui->font, canvas, x + 20, y + 34, language_native(ui, state->current.language),
               22, COL_TEXT, w - 40, true);
     char line[128];
     snprintf(line, sizeof(line), "%s  ·  %s",
@@ -174,7 +177,7 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
     rect(canvas, x + 20, y + 118, w - 40, 1, COL_BORDER);
 
     font_draw(&ui->font, canvas, x + 20, y + 132, "TARGET", 11, COL_CYAN, 0, false);
-    font_draw(&ui->font, canvas, x + 20, y + 148, language_native(state->target.language),
+    font_draw(&ui->font, canvas, x + 20, y + 148, language_native(ui, state->target.language),
               22, COL_TEXT, w - 40, true);
     snprintf(line, sizeof(line), "%s  ·  %s",
              language_full(state->target.language), state->target.language);
@@ -236,7 +239,7 @@ static void draw_languages(Ui *ui, Canvas *canvas, const AppState *state) {
             rect(canvas, x + 14, ry + 7, 3, 28, focus ? COL_CYAN : COL_MUTED);
         }
 
-        font_draw(&ui->font, canvas, x + 28, ry + 6, kLanguages[index].native, 18,
+        font_draw(&ui->font, canvas, x + 28, ry + 6, language_native(ui, kLanguages[index].code), 18,
                   selected ? COL_TEXT : COL_SOFT, w - 120, true);
         const int code_w = font_width(&ui->font, kLanguages[index].code, 11);
         const int code_x = x + w - 20 - code_w;
@@ -318,7 +321,7 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
 
     font_draw(&ui->font, canvas, left_x + 18, box_y + 14, "CURRENT", 10, COL_MUTED, 0, false);
     font_draw(&ui->font, canvas, left_x + 18, box_y + 32,
-              language_native(state->current.language), 20, COL_TEXT, box_w - 36, true);
+              language_native(ui, state->current.language), 20, COL_TEXT, box_w - 36, true);
     font_draw(&ui->font, canvas, left_x + 18, box_y + 64, state->current.language, 11,
               COL_DIM, 0, false);
     font_draw(&ui->font, canvas, left_x + 18, box_y + 86, region_name(state->current.region),
@@ -326,7 +329,7 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
 
     font_draw(&ui->font, canvas, right_x + 18, box_y + 14, "TARGET", 10, COL_CYAN, 0, false);
     font_draw(&ui->font, canvas, right_x + 18, box_y + 32,
-              language_native(state->target.language), 20, COL_TEXT, box_w - 36, true);
+              language_native(ui, state->target.language), 20, COL_TEXT, box_w - 36, true);
     font_draw(&ui->font, canvas, right_x + 18, box_y + 64, state->target.language, 11,
               COL_CYAN, 0, false);
     font_draw(&ui->font, canvas, right_x + 18, box_y + 86, region_name(state->target.region),

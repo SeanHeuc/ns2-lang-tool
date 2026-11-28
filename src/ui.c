@@ -40,7 +40,28 @@ static void fill_gradient(Canvas *canvas, uint32_t top, uint32_t bottom) {
     }
 }
 
-static void rect(Canvas *canvas, int x, int y, int w, int h, uint32_t color) {
+static float g_scale = 1.0f;
+static int g_off_x = 0;
+static int g_off_y = 0;
+
+static int sx(int value) { return g_off_x + (int)lroundf((float)value * g_scale); }
+static int sy(int value) { return g_off_y + (int)lroundf((float)value * g_scale); }
+
+static uint32_t blend_color(uint32_t dst, uint32_t color, unsigned alpha) {
+    const unsigned inv = 255 - alpha;
+    const unsigned r = (((color >> 0) & 255) * alpha + ((dst >> 0) & 255) * inv) / 255;
+    const unsigned g = (((color >> 8) & 255) * alpha + ((dst >> 8) & 255) * inv) / 255;
+    const unsigned b = (((color >> 16) & 255) * alpha + ((dst >> 16) & 255) * inv) / 255;
+    return 0xff000000U | (b << 16) | (g << 8) | r;
+}
+
+static void blend_px(Canvas *canvas, int x, int y, uint32_t color, unsigned alpha) {
+    if (x < 0 || x >= canvas->width || y < 0 || y >= canvas->height || !alpha) return;
+    uint32_t *dst = &canvas->pixels[y * canvas->stride + x];
+    *dst = blend_color(*dst, color, alpha);
+}
+
+static void rect_px(Canvas *canvas, int x, int y, int w, int h, uint32_t color) {
     const int left = x < 0 ? 0 : x;
     const int right = x + w > canvas->width ? canvas->width : x + w;
     const int top = y < 0 ? 0 : y;
@@ -51,21 +72,66 @@ static void rect(Canvas *canvas, int x, int y, int w, int h, uint32_t color) {
             canvas->pixels[row * canvas->stride + col] = color;
 }
 
-static void round_rect(Canvas *canvas, int x, int y, int w, int h, int radius, uint32_t color) {
+static void round_rect_px(Canvas *canvas, int x, int y, int w, int h,
+                          int radius, uint32_t color) {
     if (w <= 0 || h <= 0) return;
     if (radius > w / 2) radius = w / 2;
     if (radius > h / 2) radius = h / 2;
-    for (int row = 0; row < h; ++row) {
-        int inset = 0;
-        if (row < radius) {
-            const int dy = radius - row;
-            inset = radius - (int)sqrt((double)(radius * radius - dy * dy));
-        } else if (row >= h - radius) {
-            const int dy = row - (h - radius - 1);
-            inset = radius - (int)sqrt((double)(radius * radius - dy * dy));
-        }
-        rect(canvas, x + inset, y + row, w - inset * 2, 1, color);
+    if (radius <= 0) {
+        rect_px(canvas, x, y, w, h, color);
+        return;
     }
+
+    const int left = x < 0 ? 0 : x;
+    const int right = x + w > canvas->width ? canvas->width : x + w;
+    const int top = y < 0 ? 0 : y;
+    const int bottom = y + h > canvas->height ? canvas->height : y + h;
+    const float hw = (float)w * 0.5f;
+    const float hh = (float)h * 0.5f;
+    const float r = (float)radius;
+    const float cx = (float)x + hw;
+    const float cy = (float)y + hh;
+    const bool has_middle = h > radius * 2;
+    if (has_middle)
+        rect_px(canvas, x, y + radius, w, h - radius * 2, color);
+
+    for (int py = top; py < bottom; ++py) {
+        if (has_middle && py >= y + radius && py < y + h - radius) continue;
+        const float qy = fabsf(((float)py + 0.5f) - cy) - (hh - r);
+        for (int px = left; px < right; ++px) {
+            const float qx = fabsf(((float)px + 0.5f) - cx) - (hw - r);
+            float sd;
+            if (qx <= 0.0f && qy <= 0.0f) {
+                sd = (qx > qy ? qx : qy) - r;
+            } else {
+                const float ax = qx > 0.0f ? qx : 0.0f;
+                const float ay = qy > 0.0f ? qy : 0.0f;
+                const float outside = sqrtf(ax * ax + ay * ay);
+                const float inside = fminf(qx > qy ? qx : qy, 0.0f);
+                sd = outside + inside - r;
+            }
+            const float coverage = 0.5f - sd;
+            if (coverage <= 0.0f) continue;
+            if (coverage >= 1.0f)
+                canvas->pixels[py * canvas->stride + px] = color;
+            else
+                blend_px(canvas, px, py, color, (unsigned)(coverage * 255.0f));
+        }
+    }
+}
+
+static void rect(Canvas *canvas, int x, int y, int w, int h, uint32_t color) {
+    const int px = sx(x);
+    const int py = sy(y);
+    rect_px(canvas, px, py, sx(x + w) - px, sy(y + h) - py, color);
+}
+
+static void round_rect(Canvas *canvas, int x, int y, int w, int h,
+                       int radius, uint32_t color) {
+    const int px = sx(x);
+    const int py = sy(y);
+    const int pr = (int)lroundf((float)radius * g_scale);
+    round_rect_px(canvas, px, py, sx(x + w) - px, sy(y + h) - py, pr, color);
 }
 
 static void card(Canvas *canvas, int x, int y, int w, int h, uint32_t border) {
@@ -129,22 +195,40 @@ static void text_right(Ui *ui, Canvas *canvas, int right, int y, const char *tex
               text, size, color, 0, bold);
 }
 
+static void draw_logo(Ui *ui, Canvas *canvas, int x, int y) {
+    const int stroke = 2;
+    const int back_w = 40, back_h = 48, radius = 9;
+    const int front_x = x + 24, front_y = y + 12;
+    const int front_w = 40, front_h = 48;
+
+    round_rect(canvas, x, y, back_w, back_h, radius, COL_SOFT);
+    round_rect(canvas, x + stroke, y + stroke, back_w - 2 * stroke, back_h - 2 * stroke,
+               radius - stroke, COL_HEADER);
+    font_draw(&ui->font, canvas, x + 6, y + 12, "文", 17, COL_TEXT, 0, true);
+
+    // The front card covers the back card's right edge, like the source mark.
+    round_rect(canvas, front_x, front_y, front_w, front_h, radius, COL_HEADER);
+    round_rect(canvas, front_x, front_y, front_w, front_h, radius, COL_SOFT);
+    round_rect(canvas, front_x + stroke, front_y + stroke,
+               front_w - 2 * stroke, front_h - 2 * stroke, radius - stroke, COL_HEADER);
+    const int mark_w = font_width(&ui->font, "A", 20);
+    font_draw(&ui->font, canvas, front_x + (front_w - mark_w) / 2, front_y + 12,
+              "A", 20, COL_TEXT, 0, true);
+}
+
 static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
-    rect(canvas, 0, 0, canvas->width / 2, 3, COL_CYAN);
-    rect(canvas, canvas->width / 2, 0, canvas->width - canvas->width / 2, 3, COL_PURPLE);
-    rect(canvas, 0, 3, canvas->width, 89, COL_HEADER);
-    rect(canvas, 0, 92, canvas->width, 1, COL_BORDER);
+    rect(canvas, 0, 0, 640, 3, COL_CYAN);
+    rect(canvas, 640, 0, 640, 3, COL_PURPLE);
+    rect(canvas, 0, 3, 1280, 89, COL_HEADER);
+    rect(canvas, 0, 92, 1280, 1, COL_BORDER);
 
-    round_rect(canvas, 40, 22, 48, 48, 14, rgba(30, 66, 100, 255));
-    const int mark_w = font_width(&ui->font, "文", 22);
-    font_draw(&ui->font, canvas, 40 + (48 - mark_w) / 2, 32, "文", 22, COL_CYAN, 0, true);
-    dot(canvas, 78, 20, 8, COL_PURPLE);
+    draw_logo(ui, canvas, 36, 15);
 
-    font_draw(&ui->font, canvas, 104, 20, "NS2 Language Tool", 30, COL_TEXT, 0, true);
-    font_draw(&ui->font, canvas, 104, 59, "System language & region", 12, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, 116, 20, "NS2 Language Tool", 30, COL_TEXT, 0, true);
+    font_draw(&ui->font, canvas, 116, 59, "System language & region", 12, COL_MUTED, 0, false);
 
     const int hen_w = 116, version_w = 112;
-    const int version_x = canvas->width - 40 - version_w;
+    const int version_x = 1280 - 40 - version_w;
     const int hen_x = version_x - 12 - hen_w;
     pill(canvas, hen_x, 28, hen_w, 28, rgba(28, 43, 66, 255));
     dot(canvas, hen_x + 12, 39, 6, state->protocol ? COL_GREEN : COL_RED);
@@ -197,9 +281,6 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
     }
 
     static const char notes[][32] = {
-        "Language and region are",
-        "independent settings.",
-        "",
         "Region selects system UI",
         "resources, regional",
         "agreements and ratings.",
@@ -260,8 +341,6 @@ static void draw_languages(Ui *ui, Canvas *canvas, const AppState *state) {
         round_rect(canvas, track_x, thumb_y, 3, thumb_h, 2, rgba(120, 190, 235, 150));
     }
 
-    font_draw(&ui->font, canvas, x + 20, y + 494, "Language and region are independent.", 12,
-              COL_MUTED, 0, false);
 }
 
 static void draw_regions(Ui *ui, Canvas *canvas, const AppState *state) {
@@ -271,7 +350,7 @@ static void draw_regions(Ui *ui, Canvas *canvas, const AppState *state) {
 
     font_draw(&ui->font, canvas, x + 20, y + 18, "REGION", 11,
               focus ? COL_PURPLE : COL_MUTED, 0, false);
-    font_draw(&ui->font, canvas, x + 20, y + 38, "Independent from language", 11,
+    font_draw(&ui->font, canvas, x + 20, y + 38, "System region", 11,
               COL_DIM, 0, false);
 
     const int list_y = y + 64;
@@ -306,7 +385,7 @@ static void draw_main(Ui *ui, Canvas *canvas, const AppState *state) {
 static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
     dim(canvas);
     const int w = 780, h = 400;
-    const int x = (canvas->width - w) / 2, y = 150;
+    const int x = (1280 - w) / 2, y = 150;
     card(canvas, x, y, w, h, COL_FOCUS);
     rect(canvas, x + 18, y + 1, w - 36, 2, COL_CYAN);
 
@@ -338,9 +417,9 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
     arrow_right(canvas, x + 372, box_y + 68, COL_CYAN);
 
     font_draw(&ui->font, canvas, x + 32, y + 254,
-              "Region is not a language lock. HOME may keep the old text", 12, COL_MUTED, w - 64, false);
+              "HOME may keep the old text until it reloads. Games read the", 12, COL_MUTED, w - 64, false);
     font_draw(&ui->font, canvas, x + 32, y + 274,
-              "until it reloads. Games read the new language on launch.", 12, COL_MUTED, w - 64, false);
+              "new language on launch.", 12, COL_MUTED, w - 64, false);
     font_draw(&ui->font, canvas, x + 32, y + 294,
               "If the system UI lacks this exact pair, it uses its fallback.", 12, COL_MUTED, w - 64, false);
 
@@ -352,7 +431,7 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
 static void draw_result(Ui *ui, Canvas *canvas, const AppState *state) {
     dim(canvas);
     const int w = 820, h = 250;
-    const int x = (canvas->width - w) / 2, y = 225;
+    const int x = (1280 - w) / 2, y = 225;
     card(canvas, x, y, w, h, state->result_ok ? COL_GREEN : COL_RED);
     rect(canvas, x + 18, y + 1, w - 36, 2, state->result_ok ? COL_GREEN : COL_RED);
 
@@ -370,15 +449,15 @@ static void draw_result(Ui *ui, Canvas *canvas, const AppState *state) {
 static void draw_busy(Ui *ui, Canvas *canvas) {
     dim(canvas);
     const int w = 420, h = 120;
-    const int x = (canvas->width - w) / 2, y = (canvas->height - h) / 2;
+    const int x = (1280 - w) / 2, y = (720 - h) / 2;
     card(canvas, x, y, w, h, COL_FOCUS);
     font_draw(&ui->font, canvas, x + 28, y + 26, "Applying settings...", 20, COL_TEXT, 0, true);
     font_draw(&ui->font, canvas, x + 28, y + 62, "Please wait", 12, COL_MUTED, 0, false);
 }
 
 static void draw_error(Ui *ui, Canvas *canvas, const AppState *state) {
-    const int w = 780, h = 240;
-    const int x = (canvas->width - w) / 2, y = 240;
+    const int w = 780, h = 210;
+    const int x = (1280 - w) / 2, y = 255;
     card(canvas, x, y, w, h, COL_RED);
     rect(canvas, x + 18, y + 1, w - 36, 2, COL_RED);
 
@@ -386,7 +465,7 @@ static void draw_error(Ui *ui, Canvas *canvas, const AppState *state) {
     font_draw(&ui->font, canvas, x + 54, y + 20, state->status, 23, COL_RED, w - 90, true);
     font_draw(&ui->font, canvas, x + 34, y + 72, state->error, 13, COL_TEXT, w - 68, false);
     font_draw(&ui->font, canvas, x + 34, y + 120,
-              "No settings were changed by this error.", 11, COL_DIM, w - 68, false);
+              "No settings were changed by this error.", 11, COL_MUTED, w - 68, false);
 
     int bx = x + 32;
     bx = footer_item(ui, canvas, bx, y + h - 52, "A", "Retry", COL_CYAN);
@@ -403,8 +482,8 @@ static int footer_item(Ui *ui, Canvas *canvas, int x, int y, const char *key,
 }
 
 static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
-    rect(canvas, 0, 660, canvas->width, 60, COL_FOOTER);
-    rect(canvas, 0, 660, canvas->width, 1, COL_BORDER);
+    rect(canvas, 0, 660, 1280, 60, COL_FOOTER);
+    rect(canvas, 0, 660, 1280, 1, COL_BORDER);
 
     int x = 40;
     const int y = 679;
@@ -450,7 +529,7 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
 
     if (status && status[0]) {
         const int sw = font_width(&ui->font, status, 11);
-        const int sx = canvas->width - 40 - sw;
+        const int sx = 1280 - 40 - sw;
         dot(canvas, sx - 14, 687, 6, status_color);
         font_draw(&ui->font, canvas, sx, 681, status, 11, COL_MUTED, 0, false);
     }
@@ -465,6 +544,14 @@ void ui_close(Ui *ui) {
 }
 
 void ui_render(Ui *ui, Canvas *canvas, const AppState *state) {
+    const float scale_x = (float)canvas->width / 1280.0f;
+    const float scale_y = (float)canvas->height / 720.0f;
+    g_scale = scale_x < scale_y ? scale_x : scale_y;
+    if (g_scale <= 0.0f) g_scale = 1.0f;
+    g_off_x = (canvas->width - (int)lroundf(1280.0f * g_scale)) / 2;
+    g_off_y = (canvas->height - (int)lroundf(720.0f * g_scale)) / 2;
+    font_set_transform(g_scale, g_off_x, g_off_y);
+
     fill_gradient(canvas, COL_BG_TOP, COL_BG_BOTTOM);
     draw_header(ui, canvas, state);
 

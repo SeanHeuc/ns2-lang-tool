@@ -8,6 +8,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+static float g_scale = 1.0f;
+static int g_off_x = 0;
+static int g_off_y = 0;
+
+void font_set_transform(float scale, int off_x, int off_y) {
+    g_scale = scale > 0.0f ? scale : 1.0f;
+    g_off_x = off_x;
+    g_off_y = off_y;
+}
+
 static uint64_t glyph_key(int face, uint32_t codepoint, int size) {
     return ((uint64_t)face << 40) | ((uint64_t)codepoint << 8) | (uint64_t)size;
 }
@@ -167,9 +177,10 @@ void font_close(Font *font) {
 }
 
 int font_line_height(Font *font, int size) {
-    int baseline = 0, height = size;
-    metrics_for(font, size, &baseline, &height);
-    return height;
+    const int pixel_size = (int)lroundf((float)size * g_scale);
+    int baseline = 0, height = pixel_size;
+    metrics_for(font, pixel_size, &baseline, &height);
+    return (int)lroundf((float)height / g_scale);
 }
 
 bool font_has_glyphs(Font *font, const char *text) {
@@ -191,6 +202,7 @@ bool font_has_glyphs(Font *font, const char *text) {
 }
 
 int font_width(Font *font, const char *text, int size) {
+    const int pixel_size = (int)lroundf((float)size * g_scale);
     const size_t length = strlen(text);
     int widest = 0, line = 0;
     for (size_t at = 0; at < length;) {
@@ -200,40 +212,45 @@ int font_width(Font *font, const char *text, int size) {
             line = 0;
             continue;
         }
-        const FontGlyph *g = glyph(font, face_for(font, cp), cp, size);
+        const FontGlyph *g = glyph(font, face_for(font, cp), cp, pixel_size);
         if (g) line += g->advance;
     }
-    return line > widest ? line : widest;
+    if (line > widest) widest = line;
+    return (int)lroundf((float)widest / g_scale);
 }
 
 int font_draw(Font *font, Canvas *canvas, int x, int y, const char *text,
               int size, uint32_t color, int max_width, bool bold) {
-    int baseline = 0, height = size;
-    metrics_for(font, size, &baseline, &height);
+    const int pixel_size = (int)lroundf((float)size * g_scale);
+    const int pixel_max = max_width > 0 ? (int)lroundf((float)max_width * g_scale) : 0;
+    int baseline = 0, height = pixel_size;
+    metrics_for(font, pixel_size, &baseline, &height);
 
     const size_t length = strlen(text);
-    const int start = x;
+    int draw_x = g_off_x + (int)lroundf((float)x * g_scale);
+    int draw_y = g_off_y + (int)lroundf((float)y * g_scale);
+    const int start = draw_x;
     for (size_t at = 0; at < length;) {
         const uint32_t cp = next_codepoint(text, length, &at);
         if (cp == '\n') {
-            x = start;
-            y += height;
+            draw_x = start;
+            draw_y += height;
             continue;
         }
 
-        const FontGlyph *g = glyph(font, face_for(font, cp), cp, size);
+        const FontGlyph *g = glyph(font, face_for(font, cp), cp, pixel_size);
         if (!g) continue;
-        if (max_width > 0 && x + g->advance > start + max_width) {
-            x = start;
-            y += height;
+        if (pixel_max > 0 && draw_x + g->advance > start + pixel_max) {
+            draw_x = start;
+            draw_y += height;
         }
 
         for (int pass = 0; pass < (bold ? 2 : 1); ++pass) {
             for (int row = 0; row < g->height; ++row) {
-                const int py = y + baseline + g->yoff + row;
+                const int py = draw_y + baseline + g->yoff + row;
                 if (py < 0 || py >= canvas->height) continue;
                 for (int col = 0; col < g->width; ++col) {
-                    const int px = x + g->xoff + col + pass;
+                    const int px = draw_x + g->xoff + col + pass;
                     if (px < 0 || px >= canvas->width) continue;
                     const unsigned alpha = g->alpha[(size_t)row * g->width + col];
                     if (!alpha) continue;
@@ -242,7 +259,7 @@ int font_draw(Font *font, Canvas *canvas, int x, int y, const char *text,
                 }
             }
         }
-        x += g->advance;
+        draw_x += g->advance;
     }
-    return y + height;
+    return (int)lroundf((float)(draw_y + height - g_off_y) / g_scale);
 }

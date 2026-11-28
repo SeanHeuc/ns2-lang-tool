@@ -3,10 +3,14 @@
 Version **1.0 beta**. A kaiHEN homebrew for changing the Switch 2 system
 language and region independently.
 
-The UI is a native 1280×720 framebuffer interface. Text is rendered from the
-console's `pl:u` shared fonts with `stb_truetype`; no font atlas or SD-card
-font is required. `third_party/kaihen` and `third_party/stb` are git
-submodules, not copied headers.
+The UI is laid out in a 1280×720 logical space and rendered into a framebuffer
+that follows the console's default display resolution, capped at 1920×1080.
+Handheld mode is native 1080p; a 4K TV output is a clean 2x scale by the
+compositor. Rounded shapes use analytic anti-aliasing, and text is rasterized
+from the console's `pl:u` shared fonts at the output pixel size with
+`stb_truetype`. No font atlas or SD-card font is required.
+`third_party/kaihen` and `third_party/stb` are git submodules, not copied
+headers.
 
 ## What it does
 
@@ -76,7 +80,7 @@ git submodule update --remote third_party/kaihen third_party/stb
 src/main.c       framebuffer, input loop
 src/app.c        state machine, target selection, apply/rollback
 src/settings.c   kaiHEN session, set/set:sys IPC
-src/ui.c         framebuffer drawing and layout
+src/ui.c         scaled layout, anti-aliased shapes, vector logo
 src/font.c       pl:u shared fonts + stb_truetype glyph cache
 ```
 

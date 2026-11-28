@@ -327,7 +327,7 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
     dot(canvas, x + 20, y + 134, 7, COL_MUTED);
     font_draw(&ui->font, canvas, x + 34, y + 128, region_native(state->current.region),
               14, COL_SOFT, w - 54, false);
-    font_draw(&ui->font, canvas, x + 34, y + 148, region_name(state->current.region),
+    font_draw(&ui->font, canvas, x + 34, y + 150, region_name(state->current.region),
               11, COL_MUTED, w - 54, false);
 
     rect(canvas, x + 20, y + 174, w - 40, 1, COL_BORDER);
@@ -344,7 +344,7 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
     dot(canvas, x + 20, y + 302, 7, COL_PURPLE);
     font_draw(&ui->font, canvas, x + 34, y + 296, region_native(state->target.region),
               14, COL_SOFT, w - 54, false);
-    font_draw(&ui->font, canvas, x + 34, y + 316, region_name(state->target.region),
+    font_draw(&ui->font, canvas, x + 34, y + 318, region_name(state->target.region),
               11, COL_MUTED, w - 54, false);
 
     const bool changed = state->target.region != state->current.region ||

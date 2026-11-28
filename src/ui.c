@@ -291,9 +291,9 @@ static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
               hen, 12, COL_MUTED, 0, false);
 
     pill(canvas, version_x, 28, version_w, 28, rgba(28, 48, 76, 255));
-    const int version_text_w = font_width(&ui->font, "1.0 beta", 12);
+    const int version_text_w = font_width(&ui->font, "1.0", 12);
     font_draw(&ui->font, canvas, version_x + (version_w - version_text_w) / 2,
-              text_center_y(ui, 28, 28, 12, "1.0 beta"), "1.0 beta", 12, COL_CYAN, 0, false);
+              text_center_y(ui, 28, 28, 12, "1.0"), "1.0", 12, COL_CYAN, 0, false);
 }
 
 static const char *region_detail(uint32_t value) {

@@ -30,7 +30,7 @@ $(BUILD)/$(TARGET).elf: $(OBJECTS)
 	$(DEVKITPRO)/devkitA64/bin/aarch64-none-elf-gcc $(LDFLAGS) $^ $(LIBS) -o $@
 
 $(BUILD)/$(TARGET).nacp: | $(BUILD)
-	$(DEVKITPRO)/tools/bin/nacptool --create "NS2 Language Tool" "ns2-lang-tool contributors" "1.0 beta" $@
+	$(DEVKITPRO)/tools/bin/nacptool --create "NS2 Language Tool" "ns2-lang-tool contributors" "1.0" $@
 
 $(OUT)/$(TARGET).nro: $(BUILD)/$(TARGET).elf $(BUILD)/$(TARGET).nacp assets/icon.jpg | $(OUT)
 	$(DEVKITPRO)/tools/bin/elf2nro $< $@ --nacp=$(BUILD)/$(TARGET).nacp --icon=assets/icon.jpg

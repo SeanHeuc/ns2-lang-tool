@@ -359,29 +359,34 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
     const bool changed = state->target.region != state->current.region ||
                          strcmp(state->target.language, state->current.language) != 0;
     if (changed) {
-        pill(canvas, x + 20, y + 344, 96, 26, rgba(28, 66, 88, 255));
+        pill(canvas, x + 20, y + 336, 96, 26, rgba(28, 66, 88, 255));
         font_draw(&ui->font, canvas, x + 34,
-                  text_center_y(ui, y + 344, 26, 10, "CHANGED"),
+                  text_center_y(ui, y + 336, 26, 10, "CHANGED"),
                   "CHANGED", 10, COL_CYAN, 0, false);
     } else {
-        pill(canvas, x + 20, y + 344, 104, 26, rgba(32, 45, 64, 255));
+        pill(canvas, x + 20, y + 336, 104, 26, rgba(32, 45, 64, 255));
         font_draw(&ui->font, canvas, x + 34,
-                  text_center_y(ui, y + 344, 26, 10, "UNCHANGED"),
+                  text_center_y(ui, y + 336, 26, 10, "UNCHANGED"),
                   "UNCHANGED", 10, COL_MUTED, 0, false);
     }
 
     static const char notes[][40] = {
         "Each region has a default language.",
-        "",
+        "If the current language is not",
+        "supported, the region's default",
+        "language is used.",
         "Japan: Japanese",
         "Americas: English (US)",
         "Europe: English (UK)",
         "Australia / NZ: English (UK)",
         "Southeast Asia: English (US)",
     };
-    int ny = y + 374;
-    for (size_t i = 0; i < sizeof(notes) / sizeof(notes[0]); ++i, ny += 18)
-        font_draw(&ui->font, canvas, x + 20, ny, notes[i], 12, COL_MUTED, w - 40, false);
+    int ny = y + 366;
+    for (size_t i = 0; i < sizeof(notes) / sizeof(notes[0]); ++i) {
+        font_draw(&ui->font, canvas, x + 20, ny, notes[i], i < 4 ? 12 : 11,
+                  COL_MUTED, w - 40, false);
+        ny += i == 3 ? 20 : 15;
+    }
 }
 
 static void draw_languages(Ui *ui, Canvas *canvas, const AppState *state) {

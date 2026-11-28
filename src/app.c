@@ -65,7 +65,7 @@ static const char *language_native(const char *code) {
 }
 
 static void pair_text(const Pair *pair, char *out, size_t size) {
-    snprintf(out, size, "%s (%s) / %s",
+    snprintf(out, size, "%s · %s / %s",
              language_native(pair->language), pair->language, region_name(pair->region));
 }
 

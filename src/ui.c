@@ -348,8 +348,8 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
 
 static void draw_result(Ui *ui, Canvas *canvas, const AppState *state) {
     dim(canvas);
-    const int w = 820, h = 280;
-    const int x = (canvas->width - w) / 2, y = 210;
+    const int w = 820, h = 250;
+    const int x = (canvas->width - w) / 2, y = 225;
     card(canvas, x, y, w, h, state->result_ok ? COL_GREEN : COL_RED);
     rect(canvas, x + 18, y + 1, w - 36, 2, state->result_ok ? COL_GREEN : COL_RED);
 

@@ -16,6 +16,7 @@ typedef struct {
 typedef struct {
     uint32_t value;
     const char *name;
+    const char *native;
     const char *detail;
 } RegionEntry;
 

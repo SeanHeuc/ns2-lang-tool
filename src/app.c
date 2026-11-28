@@ -27,13 +27,13 @@ LanguageEntry kLanguages[LANGUAGE_COUNT] = {
 };
 
 RegionEntry kRegions[REGION_COUNT] = {
-    {0, "Japan", "Asia"},
-    {1, "Americas", "North & South America"},
-    {2, "Europe", "Europe"},
-    {3, "Australia / NZ", "Oceania"},
-    {4, "Hong Kong / Taiwan / Korea", "East Asia"},
-    {5, "China", "Mainland China"},
-    {6, "Thailand", "Southeast Asia"},
+    {0, "Japan", "日本", "Asia"},
+    {1, "Americas", "美洲", "North & South America"},
+    {2, "Europe", "欧洲", "Europe"},
+    {3, "Australia / NZ", "澳大利亚 / 新西兰", "Oceania"},
+    {4, "Hong Kong / Taiwan / Korea", "香港 / 台湾 / 韩国", "East Asia"},
+    {5, "China", "中国", "Mainland China"},
+    {6, "Thailand", "泰国", "Southeast Asia"},
 };
 
 static bool pair_equal(const Pair *a, const Pair *b) {

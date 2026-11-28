@@ -191,6 +191,17 @@ static const char *region_name(uint32_t value) {
     return "Unknown region";
 }
 
+static const char *region_native(uint32_t value) {
+    for (int i = 0; i < REGION_COUNT; ++i)
+        if (kRegions[i].value == value) return kRegions[i].native;
+    return "";
+}
+
+static int text_center_y(Ui *ui, int top, int height, int size) {
+    const int line = font_line_height(&ui->font, size);
+    return top + (height - line) / 2;
+}
+
 static void text_right(Ui *ui, Canvas *canvas, int right, int y, const char *text,
                        int size, uint32_t color, bool bold) {
     font_draw(&ui->font, canvas, right - font_width(&ui->font, text, size), y,
@@ -281,49 +292,71 @@ static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
     char hen[24];
     if (state->protocol) snprintf(hen, sizeof(hen), "HEN %u", (unsigned)state->protocol);
     else snprintf(hen, sizeof(hen), "HEN --");
-    font_draw(&ui->font, canvas, hen_x + 25, 34, hen, 12, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, hen_x + 25, text_center_y(ui, 28, 28, 12),
+              hen, 12, COL_MUTED, 0, false);
 
     pill(canvas, version_x, 28, version_w, 28, rgba(28, 48, 76, 255));
     const int version_text_w = font_width(&ui->font, "1.0 beta", 12);
-    font_draw(&ui->font, canvas, version_x + (version_w - version_text_w) / 2, 34,
-              "1.0 beta", 12, COL_CYAN, 0, false);
+    font_draw(&ui->font, canvas, version_x + (version_w - version_text_w) / 2,
+              text_center_y(ui, 28, 28, 12), "1.0 beta", 12, COL_CYAN, 0, false);
+}
+
+static void region_text(uint32_t value, char *out, size_t size) {
+    const char *native = region_native(value);
+    const char *name = region_name(value);
+    if (native[0])
+        snprintf(out, size, "%s  %s", native, name);
+    else
+        snprintf(out, size, "%s", name);
 }
 
 static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
     const int x = 40, y = 112, w = 292, h = 526;
     card(canvas, x, y, w, h, COL_BORDER);
+    char line[160];
 
     font_draw(&ui->font, canvas, x + 20, y + 18, "CURRENT", 11, COL_MUTED, 0, false);
-    font_draw(&ui->font, canvas, x + 20, y + 34, language_native(ui, state->current.language),
-              22, COL_TEXT, w - 40, true);
-    char line[128];
+    font_draw(&ui->font, canvas, x + 20, y + 40, "LANGUAGE", 10, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, x + 20, y + 56, language_native(ui, state->current.language),
+              20, COL_TEXT, w - 40, true);
     snprintf(line, sizeof(line), "%s  ·  %s",
              language_full(state->current.language), state->current.language);
-    font_draw(&ui->font, canvas, x + 20, y + 68, line, 11, COL_MUTED, w - 40, false);
-    dot(canvas, x + 20, y + 93, 7, COL_MUTED);
-    font_draw(&ui->font, canvas, x + 34, y + 86, region_name(state->current.region),
+    font_draw(&ui->font, canvas, x + 20, y + 88, line, 11, COL_MUTED, w - 40, false);
+
+    font_draw(&ui->font, canvas, x + 20, y + 112, "REGION", 10, COL_MUTED, 0, false);
+    dot(canvas, x + 20, y + 134, 7, COL_MUTED);
+    font_draw(&ui->font, canvas, x + 34, y + 128, region_native(state->current.region),
               14, COL_SOFT, w - 54, false);
+    font_draw(&ui->font, canvas, x + 34, y + 148, region_name(state->current.region),
+              11, COL_MUTED, w - 54, false);
 
-    rect(canvas, x + 20, y + 118, w - 40, 1, COL_BORDER);
+    rect(canvas, x + 20, y + 174, w - 40, 1, COL_BORDER);
 
-    font_draw(&ui->font, canvas, x + 20, y + 132, "TARGET", 11, COL_CYAN, 0, false);
-    font_draw(&ui->font, canvas, x + 20, y + 148, language_native(ui, state->target.language),
-              22, COL_TEXT, w - 40, true);
+    font_draw(&ui->font, canvas, x + 20, y + 186, "TARGET", 11, COL_CYAN, 0, false);
+    font_draw(&ui->font, canvas, x + 20, y + 208, "LANGUAGE", 10, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, x + 20, y + 224, language_native(ui, state->target.language),
+              20, COL_TEXT, w - 40, true);
     snprintf(line, sizeof(line), "%s  ·  %s",
              language_full(state->target.language), state->target.language);
-    font_draw(&ui->font, canvas, x + 20, y + 182, line, 11, COL_MUTED, w - 40, false);
-    dot(canvas, x + 20, y + 207, 7, COL_PURPLE);
-    font_draw(&ui->font, canvas, x + 34, y + 200, region_name(state->target.region),
+    font_draw(&ui->font, canvas, x + 20, y + 256, line, 11, COL_MUTED, w - 40, false);
+
+    font_draw(&ui->font, canvas, x + 20, y + 280, "REGION", 10, COL_MUTED, 0, false);
+    dot(canvas, x + 20, y + 302, 7, COL_PURPLE);
+    font_draw(&ui->font, canvas, x + 34, y + 296, region_native(state->target.region),
               14, COL_SOFT, w - 54, false);
+    font_draw(&ui->font, canvas, x + 34, y + 316, region_name(state->target.region),
+              11, COL_MUTED, w - 54, false);
 
     const bool changed = state->target.region != state->current.region ||
                          strcmp(state->target.language, state->current.language) != 0;
     if (changed) {
-        pill(canvas, x + 20, y + 238, 96, 26, rgba(28, 66, 88, 255));
-        font_draw(&ui->font, canvas, x + 34, y + 244, "CHANGED", 10, COL_CYAN, 0, false);
+        pill(canvas, x + 20, y + 344, 96, 26, rgba(28, 66, 88, 255));
+        font_draw(&ui->font, canvas, x + 34, text_center_y(ui, y + 344, 26, 10),
+                  "CHANGED", 10, COL_CYAN, 0, false);
     } else {
-        pill(canvas, x + 20, y + 238, 104, 26, rgba(32, 45, 64, 255));
-        font_draw(&ui->font, canvas, x + 34, y + 244, "UNCHANGED", 10, COL_MUTED, 0, false);
+        pill(canvas, x + 20, y + 344, 104, 26, rgba(32, 45, 64, 255));
+        font_draw(&ui->font, canvas, x + 34, text_center_y(ui, y + 344, 26, 10),
+                  "UNCHANGED", 10, COL_MUTED, 0, false);
     }
 
     static const char notes[][32] = {
@@ -334,7 +367,7 @@ static void draw_summary(Ui *ui, Canvas *canvas, const AppState *state) {
         "eShop country follows your",
         "Nintendo Account, not this.",
     };
-    int ny = y + 292;
+    int ny = y + 388;
     for (size_t i = 0; i < sizeof(notes) / sizeof(notes[0]); ++i, ny += 18)
         font_draw(&ui->font, canvas, x + 20, ny, notes[i], 12, COL_MUTED, w - 40, false);
 }
@@ -366,12 +399,13 @@ static void draw_languages(Ui *ui, Canvas *canvas, const AppState *state) {
             rect(canvas, x + 14, ry + 7, 3, 28, focus ? COL_CYAN : COL_MUTED);
         }
 
-        font_draw(&ui->font, canvas, x + 28, ry + 6, language_native(ui, kLanguages[index].code), 18,
+        font_draw(&ui->font, canvas, x + 28, text_center_y(ui, ry, 42, 18),
+                  language_native(ui, kLanguages[index].code), 18,
                   selected ? COL_TEXT : COL_SOFT, w - 120, true);
         const int code_w = font_width(&ui->font, kLanguages[index].code, 11);
         const int code_x = x + w - 20 - code_w;
-        font_draw(&ui->font, canvas, code_x, ry + 14, kLanguages[index].code, 11,
-                  selected ? COL_CYAN : COL_DIM, 0, false);
+        font_draw(&ui->font, canvas, code_x, text_center_y(ui, ry, 42, 11),
+                  kLanguages[index].code, 11, selected ? COL_CYAN : COL_DIM, 0, false);
         if (current) dot(canvas, code_x - 14, ry + 18, 6, COL_GREEN);
     }
 
@@ -411,9 +445,12 @@ static void draw_regions(Ui *ui, Canvas *canvas, const AppState *state) {
             rect(canvas, x + 14, ry + 9, 3, 36, focus ? COL_PURPLE : COL_MUTED);
         }
 
-        font_draw(&ui->font, canvas, x + 28, ry + 7, kRegions[i].name, 16,
+        const int name_h = font_line_height(&ui->font, 16);
+        const int detail_h = font_line_height(&ui->font, 11);
+        const int block_y = ry + (54 - (name_h + 2 + detail_h)) / 2;
+        font_draw(&ui->font, canvas, x + 28, block_y, kRegions[i].name, 16,
                   selected ? COL_TEXT : COL_SOFT, w - 76, true);
-        font_draw(&ui->font, canvas, x + 28, ry + 31, kRegions[i].detail, 11,
+        font_draw(&ui->font, canvas, x + 28, block_y + name_h + 2, kRegions[i].detail, 11,
                   selected ? COL_PURPLE : COL_DIM, w - 76, false);
         if (current) dot(canvas, x + w - 28, ry + 24, 7, COL_GREEN);
     }
@@ -439,28 +476,35 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
     font_draw(&ui->font, canvas, x + 32, y + 58,
               "The settings service will be written directly.", 12, COL_MUTED, 0, false);
 
-    const int box_y = y + 96, box_w = 330, box_h = 136;
+    const int box_y = y + 96, box_w = 330, box_h = 140;
     const int left_x = x + 32, right_x = x + 418;
     round_rect(canvas, left_x, box_y, box_w, box_h, 12, COL_PANEL2);
     round_rect(canvas, right_x, box_y, box_w, box_h, 12, COL_PANEL2);
+    char line[160];
 
-    font_draw(&ui->font, canvas, left_x + 18, box_y + 14, "CURRENT", 10, COL_MUTED, 0, false);
-    font_draw(&ui->font, canvas, left_x + 18, box_y + 32,
-              language_native(ui, state->current.language), 20, COL_TEXT, box_w - 36, true);
-    font_draw(&ui->font, canvas, left_x + 18, box_y + 64, state->current.language, 11,
-              COL_DIM, 0, false);
-    font_draw(&ui->font, canvas, left_x + 18, box_y + 86, region_name(state->current.region),
-              13, COL_SOFT, box_w - 36, false);
+    font_draw(&ui->font, canvas, left_x + 18, box_y + 10, "CURRENT", 10, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, left_x + 18, box_y + 28, "LANGUAGE", 9, COL_DIM, 0, false);
+    font_draw(&ui->font, canvas, left_x + 18, box_y + 42,
+              language_native(ui, state->current.language), 18, COL_TEXT, box_w - 36, true);
+    snprintf(line, sizeof(line), "%s  ·  %s",
+             language_full(state->current.language), state->current.language);
+    font_draw(&ui->font, canvas, left_x + 18, box_y + 70, line, 10, COL_MUTED, box_w - 36, false);
+    font_draw(&ui->font, canvas, left_x + 18, box_y + 94, "REGION", 9, COL_DIM, 0, false);
+    region_text(state->current.region, line, sizeof(line));
+    font_draw(&ui->font, canvas, left_x + 18, box_y + 108, line, 11, COL_SOFT, box_w - 36, false);
 
-    font_draw(&ui->font, canvas, right_x + 18, box_y + 14, "TARGET", 10, COL_CYAN, 0, false);
-    font_draw(&ui->font, canvas, right_x + 18, box_y + 32,
-              language_native(ui, state->target.language), 20, COL_TEXT, box_w - 36, true);
-    font_draw(&ui->font, canvas, right_x + 18, box_y + 64, state->target.language, 11,
-              COL_CYAN, 0, false);
-    font_draw(&ui->font, canvas, right_x + 18, box_y + 86, region_name(state->target.region),
-              13, COL_SOFT, box_w - 36, false);
+    font_draw(&ui->font, canvas, right_x + 18, box_y + 10, "TARGET", 10, COL_CYAN, 0, false);
+    font_draw(&ui->font, canvas, right_x + 18, box_y + 28, "LANGUAGE", 9, COL_DIM, 0, false);
+    font_draw(&ui->font, canvas, right_x + 18, box_y + 42,
+              language_native(ui, state->target.language), 18, COL_TEXT, box_w - 36, true);
+    snprintf(line, sizeof(line), "%s  ·  %s",
+             language_full(state->target.language), state->target.language);
+    font_draw(&ui->font, canvas, right_x + 18, box_y + 70, line, 10, COL_MUTED, box_w - 36, false);
+    font_draw(&ui->font, canvas, right_x + 18, box_y + 94, "REGION", 9, COL_DIM, 0, false);
+    region_text(state->target.region, line, sizeof(line));
+    font_draw(&ui->font, canvas, right_x + 18, box_y + 108, line, 11, COL_SOFT, box_w - 36, false);
 
-    arrow_right(canvas, x + 372, box_y + 68, COL_CYAN);
+    arrow_right(canvas, x + 372, box_y + box_h / 2, COL_CYAN);
 
     font_draw(&ui->font, canvas, x + 32, y + 254,
               "HOME may keep the old text until it reloads. Games read the", 12, COL_MUTED, w - 64, false);
@@ -474,10 +518,21 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
     footer_item(ui, canvas, bx, y + 348, "B", "Cancel", COL_MUTED);
 }
 
+static int text_line_count(const char *text) {
+    int lines = 1;
+    for (const char *p = text; *p; ++p)
+        if (*p == '\n') ++lines;
+    return lines;
+}
+
 static void draw_result(Ui *ui, Canvas *canvas, const AppState *state) {
     dim(canvas);
-    const int w = 820, h = 250;
-    const int x = (1280 - w) / 2, y = 225;
+    const int w = 820;
+    const int line_h = font_line_height(&ui->font, 13);
+    int h = 70 + text_line_count(state->result_detail) * line_h + 52 + 24;
+    if (h < 250) h = 250;
+    if (h > 560) h = 560;
+    const int x = (1280 - w) / 2, y = (720 - h) / 2;
     card(canvas, x, y, w, h, state->result_ok ? COL_GREEN : COL_RED);
     rect(canvas, x + 18, y + 1, w - 36, 2, state->result_ok ? COL_GREEN : COL_RED);
 
@@ -502,15 +557,15 @@ static void draw_busy(Ui *ui, Canvas *canvas) {
 }
 
 static void draw_error(Ui *ui, Canvas *canvas, const AppState *state) {
-    const int w = 780, h = 210;
-    const int x = (1280 - w) / 2, y = 255;
+    const int w = 780, h = 280;
+    const int x = (1280 - w) / 2, y = 220;
     card(canvas, x, y, w, h, COL_RED);
     rect(canvas, x + 18, y + 1, w - 36, 2, COL_RED);
 
     dot(canvas, x + 34, y + 28, 10, COL_RED);
     font_draw(&ui->font, canvas, x + 54, y + 20, state->status, 23, COL_RED, w - 90, true);
     font_draw(&ui->font, canvas, x + 34, y + 72, state->error, 13, COL_TEXT, w - 68, false);
-    font_draw(&ui->font, canvas, x + 34, y + 120,
+    font_draw(&ui->font, canvas, x + 34, y + 160,
               "No settings were changed by this error.", 11, COL_MUTED, w - 68, false);
 
     int bx = x + 32;
@@ -522,8 +577,10 @@ static int footer_item(Ui *ui, Canvas *canvas, int x, int y, const char *key,
                        const char *label, uint32_t accent) {
     round_rect(canvas, x, y, 24, 22, 7, rgba(32, 48, 70, 255));
     const int key_w = font_width(&ui->font, key, 12);
-    font_draw(&ui->font, canvas, x + (24 - key_w) / 2, y + 4, key, 12, accent, 0, true);
-    font_draw(&ui->font, canvas, x + 31, y + 3, label, 12, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, x + (24 - key_w) / 2, text_center_y(ui, y, 22, 12),
+              key, 12, accent, 0, true);
+    font_draw(&ui->font, canvas, x + 31, text_center_y(ui, y, 22, 12),
+              label, 12, COL_MUTED, 0, false);
     return x + 31 + font_width(&ui->font, label, 12) + 18;
 }
 
@@ -577,7 +634,8 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
         const int sw = font_width(&ui->font, status, 11);
         const int sx = 1280 - 40 - sw;
         dot(canvas, sx - 14, 687, 6, status_color);
-        font_draw(&ui->font, canvas, sx, 681, status, 11, COL_MUTED, 0, false);
+        font_draw(&ui->font, canvas, sx, text_center_y(ui, 660, 60, 11),
+                  status, 11, COL_MUTED, 0, false);
     }
 }
 

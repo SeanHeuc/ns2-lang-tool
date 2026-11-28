@@ -1,6 +1,6 @@
 # NS2 Language Tool
 
-![NS2 Language Tool](assets/preview.png)
+![NS2 Language Tool](assets/preview.jpg)
 
 Version **1.0 beta**. A kaiHEN homebrew for changing the Switch 2 system
 language and region independently.

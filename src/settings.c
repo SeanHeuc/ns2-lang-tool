@@ -41,10 +41,14 @@ bool settings_open(Settings *settings, char *error, size_t error_size) {
         return fail(error, error_size, "read kaiHEN status", rc);
     }
     settings->protocol = status.protocol_version;
-    if (status.protocol_version != HEN_PROTOCOL_VERSION) {
+    // Only the settings/status APIs are used, and their commands have been
+    // stable since protocol 7. Accept newer HEN protocols instead of
+    // rejecting them; a missing API still returns a clear IPC error.
+    if (status.protocol_version < 7) {
         if (error && error_size)
-            snprintf(error, error_size, "kaiHEN protocol %u, this app needs %u. Update kaiHEN.",
-                     (unsigned)status.protocol_version, (unsigned)HEN_PROTOCOL_VERSION);
+            snprintf(error, error_size,
+                     "kaiHEN protocol %u is too old; this app needs protocol 7 or newer (kaiHEN 20261127.1+).",
+                     (unsigned)status.protocol_version);
         settings_close(settings);
         return false;
     }

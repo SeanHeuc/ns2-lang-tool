@@ -30,12 +30,20 @@ extern RegionEntry kRegions[REGION_COUNT];
 
 const char *region_localized(uint32_t region, const char *language);
 
+typedef struct {
+    bool installed;
+    bool manual_flag;
+    bool config_valid;
+    Pair saved;
+} AutoLangInfo;
+
 typedef enum {
     SCREEN_MAIN,
     SCREEN_CONFIRM,
     SCREEN_BUSY,
     SCREEN_RESULT,
     SCREEN_ERROR,
+    SCREEN_AUTO,
 } Screen;
 
 typedef enum {
@@ -47,6 +55,7 @@ typedef enum {
     INPUT_BACK,
     INPUT_REFRESH,
     INPUT_EXIT,
+    INPUT_AUTO,
 } Input;
 
 typedef struct {
@@ -65,6 +74,10 @@ typedef struct {
     char result_title[96];
     char result_detail[1024];
     bool result_ok;
+    int auto_focus;
+    AutoLangInfo auto_info;
+    char auto_message[384];
+    bool auto_ok;
 } AppState;
 
 struct Settings;

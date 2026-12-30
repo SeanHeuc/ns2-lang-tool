@@ -1,4 +1,5 @@
 #include "app.h"
+#include "auto_lang.h"
 #include "debug.h"
 #include "settings.h"
 
@@ -166,6 +167,7 @@ void app_refresh(App *app) {
     if (app->state.language_scroll < 0) app->state.language_scroll = 0;
     if (app->state.language_scroll > LANGUAGE_COUNT - LANGUAGE_VISIBLE)
         app->state.language_scroll = LANGUAGE_COUNT - LANGUAGE_VISIBLE;
+    auto_lang_read_info(&app->state.auto_info);
     app->state.ready = true;
     app->state.screen = SCREEN_MAIN;
     snprintf(app->state.status, sizeof(app->state.status), "Ready");
@@ -392,6 +394,35 @@ void app_handle(App *app, Input input) {
 
     if (app->state.screen == SCREEN_BUSY) return;
 
+    if (app->state.screen == SCREEN_AUTO) {
+        if (input == INPUT_UP || input == INPUT_LEFT) {
+            app->state.auto_focus = 0;
+        } else if (input == INPUT_DOWN || input == INPUT_RIGHT) {
+            app->state.auto_focus = 1;
+        } else if (input == INPUT_BACK) {
+            app->state.screen = SCREEN_MAIN;
+            snprintf(app->state.status, sizeof(app->state.status), "Ready");
+        } else if (input == INPUT_ACCEPT) {
+            auto_lang_read_info(&app->state.auto_info);
+            if (app->state.auto_focus == 0) {
+                app->state.auto_ok = auto_lang_enable(
+                    app->settings, &app->state.target,
+                    app->state.auto_message, sizeof(app->state.auto_message));
+            } else {
+                app->state.auto_ok = auto_lang_disable(
+                    app->settings,
+                    app->state.auto_message, sizeof(app->state.auto_message));
+            }
+            auto_lang_read_info(&app->state.auto_info);
+            if (app->state.auto_ok) {
+                Pair pair;
+                if (settings_read(app->settings, &pair, NULL, 0))
+                    app->state.current = pair;
+            }
+        }
+        return;
+    }
+
     if (app->state.screen == SCREEN_CONFIRM) {
         if (input == INPUT_ACCEPT) {
             apply(app);
@@ -431,6 +462,14 @@ void app_handle(App *app, Input input) {
         break;
     case INPUT_REFRESH:
         app_refresh(app);
+        break;
+    case INPUT_AUTO:
+        if (!app->state.ready) break;
+        auto_lang_read_info(&app->state.auto_info);
+        app->state.auto_focus = 0;
+        app->state.auto_message[0] = 0;
+        app->state.auto_ok = true;
+        app->state.screen = SCREEN_AUTO;
         break;
     case INPUT_EXIT:
         break;

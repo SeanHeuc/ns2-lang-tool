@@ -279,9 +279,19 @@ static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
     font_draw(&ui->font, canvas, 116, 20, "NS2 Language Tool", 30, COL_TEXT, 0, true);
     font_draw(&ui->font, canvas, 116, 59, "System language & region", 12, COL_MUTED, 0, false);
 
-    const int hen_w = 116, version_w = 112;
+    const int hen_w = 116, version_w = 128;
     const int version_x = 1280 - 40 - version_w;
     const int hen_x = version_x - 12 - hen_w;
+
+    const bool auto_on = state->auto_info.installed &&
+                         state->auto_info.config_valid &&
+                         !state->auto_info.manual_flag;
+    const char *auto_label = auto_on ? "AUTO ON" : "AUTO OFF";
+    pill(canvas, 480, 28, 108, 28, rgba(28, 43, 66, 255));
+    dot(canvas, 492, 39, 6, auto_on ? COL_GREEN : COL_DIM);
+    font_draw(&ui->font, canvas, 505,
+              text_center_y(ui, 28, 28, 11, auto_label), auto_label, 11,
+              auto_on ? COL_GREEN : COL_MUTED, 0, false);
     pill(canvas, hen_x, 28, hen_w, 28, rgba(28, 43, 66, 255));
     dot(canvas, hen_x + 12, 39, 6, state->protocol ? COL_GREEN : COL_RED);
     char hen[24];
@@ -291,9 +301,10 @@ static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
               hen, 12, COL_MUTED, 0, false);
 
     pill(canvas, version_x, 28, version_w, 28, rgba(28, 48, 76, 255));
-    const int version_text_w = font_width(&ui->font, "1.1", 12);
+    const char *version_str = "1.2.0 beta";
+    const int version_text_w = font_width(&ui->font, version_str, 12);
     font_draw(&ui->font, canvas, version_x + (version_w - version_text_w) / 2,
-              text_center_y(ui, 28, 28, 12, "1.1"), "1.1", 12, COL_CYAN, 0, false);
+              text_center_y(ui, 28, 28, 12, version_str), version_str, 12, COL_CYAN, 0, false);
 }
 
 static const char *region_detail(uint32_t value) {
@@ -537,6 +548,85 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
     footer_item(ui, canvas, bx, y + 348, "B", "Cancel", COL_MUTED);
 }
 
+static void draw_auto_row(Ui *ui, Canvas *canvas, int x, int y, int w,
+                          const char *title, const char *detail,
+                          bool focused, bool selected) {
+    if (selected)
+        round_rect(canvas, x, y, w, 54, 10,
+                   focused ? rgba(27, 58, 88, 255) : rgba(26, 40, 62, 255));
+    if (selected)
+        rect(canvas, x, y + 9, 3, 36, focused ? COL_CYAN : COL_MUTED);
+    font_draw(&ui->font, canvas, x + 16, y + 7, title, 14,
+              selected ? COL_TEXT : COL_SOFT, w - 32, true);
+    font_draw(&ui->font, canvas, x + 16, y + 30, detail, 11,
+              selected ? COL_MUTED : COL_DIM, w - 32, false);
+}
+
+static void draw_auto(Ui *ui, Canvas *canvas, const AppState *state) {
+    dim(canvas);
+    const int w = 880, h = 540;
+    const int x = (1280 - w) / 2, y = (720 - h) / 2;
+    const bool enabled = state->auto_info.installed &&
+                         state->auto_info.config_valid &&
+                         !state->auto_info.manual_flag;
+    card(canvas, x, y, w, h, enabled ? COL_GREEN : COL_FOCUS);
+    rect(canvas, x + 18, y + 1, w - 36, 2, enabled ? COL_GREEN : COL_CYAN);
+
+    font_draw(&ui->font, canvas, x + 32, y + 22, "Auto language at startup",
+              23, COL_TEXT, 0, true);
+    font_draw(&ui->font, canvas, x + 32, y + 56,
+              "A kaiHEN plugin applies the saved language and region when kaiHEN starts.",
+              12, COL_MUTED, 0, false);
+
+    const int bx = x + 32, bw = w - 64;
+    round_rect(canvas, bx, y + 84, bw, 108, 12, COL_PANEL2);
+    const char *status_text = enabled ? "Enabled" : "Disabled";
+    if (!enabled && state->auto_info.installed && state->auto_info.manual_flag)
+        status_text = "Disabled (flags/manual.flag)";
+    font_draw(&ui->font, canvas, bx + 16, y + 96, "Status:", 13, COL_MUTED, 0, false);
+    font_draw(&ui->font, canvas, bx + 80, y + 95, status_text, 14,
+              enabled ? COL_GREEN : COL_SOFT, bw - 100, true);
+
+    char line[256];
+    if (state->auto_info.config_valid) {
+        const Pair *saved = &state->auto_info.saved;
+        char reg[96];
+        region_text(ui, saved->region, saved->language, reg, sizeof(reg));
+        snprintf(line, sizeof(line), "Saved: %s (%s) / %s",
+                 language_native(ui, saved->language), saved->language, reg);
+    } else {
+        snprintf(line, sizeof(line), "Saved: none yet");
+    }
+    font_draw(&ui->font, canvas, bx + 16, y + 124, line, 13, COL_TEXT, bw - 32, false);
+    snprintf(line, sizeof(line), "Plugin .nso: %s on SD (/kaihen/plugins/ns2-lang-auto/)",
+             state->auto_info.installed ? "installed" : "not installed");
+    font_draw(&ui->font, canvas, bx + 16, y + 154, line, 11, COL_MUTED, bw - 32, false);
+
+    char reg_target[96];
+    region_text(ui, state->target.region, state->target.language,
+                reg_target, sizeof(reg_target));
+    snprintf(line, sizeof(line), "Target to save:  %s (%s) · %s",
+             language_native(ui, state->target.language),
+             state->target.language, reg_target);
+    font_draw(&ui->font, canvas, x + 32, y + 202, line, 13, COL_CYAN, w - 64, false);
+
+    const int row_x = x + 32, row_w = w - 64;
+    draw_auto_row(ui, canvas, row_x, y + 236, row_w,
+                  "Enable / update auto setting",
+                  "Installs the plugin, saves the target above, and starts it now.",
+                  true, state->auto_focus == 0);
+    draw_auto_row(ui, canvas, row_x, y + 298, row_w,
+                  "Disable auto at boot",
+                  "Writes flags/manual.flag and stops the running plugin.",
+                  true, state->auto_focus == 1);
+
+    if (state->auto_message[0]) {
+        dot(canvas, x + 34, y + 374, 8, state->auto_ok ? COL_GREEN : COL_RED);
+        font_draw(&ui->font, canvas, x + 50, y + 368, state->auto_message, 12,
+                  state->auto_ok ? COL_GREEN : COL_RED, w - 82, false);
+    }
+}
+
 static int text_line_count(const char *text) {
     int lines = 1;
     for (const char *p = text; *p; ++p)
@@ -633,14 +723,25 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
         footer_item(ui, canvas, x, y, "+", "Exit", COL_MUTED);
         status_color = COL_RED;
         break;
+    case SCREEN_AUTO:
+        x = footer_item(ui, canvas, x, y, "A", "Run selected", COL_CYAN);
+        footer_item(ui, canvas, x, y, "B", "Back", COL_MUTED);
+        status = state->auto_info.installed && state->auto_info.config_valid &&
+                         !state->auto_info.manual_flag
+                     ? "Auto: enabled" : "Auto: disabled";
+        status_color = state->auto_info.installed && state->auto_info.config_valid &&
+                               !state->auto_info.manual_flag
+                           ? COL_GREEN : COL_MUTED;
+        break;
     case SCREEN_MAIN:
     default:
         x = footer_item(ui, canvas, x, y, "A", "Apply", COL_CYAN);
         x = footer_item(ui, canvas, x, y, "B", "Reset", COL_MUTED);
         x = footer_item(ui, canvas, x, y, "Y", "Refresh", COL_MUTED);
+        x = footer_item(ui, canvas, x, y, "X", "Auto", COL_CYAN);
         x = footer_item(ui, canvas, x, y, "+", "Exit", COL_MUTED);
         font_draw(&ui->font, canvas, x + 6, y + 4,
-                  "UP/DOWN Select    LEFT/RIGHT Switch", 11, COL_DIM, 0, false);
+                  "UP/DOWN Select   LEFT/RIGHT Switch", 11, COL_DIM, 0, false);
         if (strcmp(status, "Ready") == 0) status_color = COL_GREEN;
         else if (strcmp(status, "Applied") == 0) status_color = COL_GREEN;
         else if (strcmp(status, "Failed") == 0) status_color = COL_RED;
@@ -704,6 +805,10 @@ void ui_render(Ui *ui, Canvas *canvas, const AppState *state) {
         break;
     case SCREEN_ERROR:
         draw_error(ui, canvas, state);
+        break;
+    case SCREEN_AUTO:
+        draw_main(ui, canvas, state);
+        draw_auto(ui, canvas, state);
         break;
     case SCREEN_MAIN:
     default:

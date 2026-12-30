@@ -186,6 +186,9 @@ int main(void) {
         } else if (down & HidNpadButton_Y) {
             app_handle(&app, INPUT_REFRESH);
             dirty = true;
+        } else if (down & HidNpadButton_X) {
+            app_handle(&app, INPUT_AUTO);
+            dirty = true;
         }
 
         if (dirty) {

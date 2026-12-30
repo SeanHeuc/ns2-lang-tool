@@ -30,7 +30,7 @@
 - 选好语言和区域后按 **A**，在确认弹窗里按 **X**（`Apply + Boot ON`）：既立即修改当前语言/区域，又打开 `Set Lang on KaiHEN boot` 并保存这个组合。
 - 在主界面按 **X** 打开 `Set Lang on KaiHEN boot` 设置，选择 **Enable / update**。
 
-开启后插件位于 `sdmc:/kaihen/plugins/ns2-lang-auto/ns2-lang-auto.nso`，目标组合保存在 `sdmc:/switch/ns2-lang-tool/auto-lang.cfg` 且 `enabled = 1`（区域只会写 0..4）。每次 kaiHEN 完成启动后插件会按与主程序相同的顺序写入区域和语言，并在随后约 25 秒内多次复查（防止开机阶段系统回退把语言改回去），完成后正常退出，不留常驻进程。主界面顶部胶囊显示 `Set Lang on KaiHEN boot ON`。
+开启后插件位于 `sdmc:/kaihen/plugins/ns2-lang-auto/ns2-lang-auto.nso`，目标组合保存在 `sdmc:/switch/ns2-lang-tool/auto-lang.cfg` 且 `enabled = 1`（区域只会写 0..4）。每次 kaiHEN 完成启动后插件立即按与主程序相同的顺序写入语言（先日语再区域再目标语言的顺序）和区域并读回校验；失败最多重试 3 次，随后向 kaiHEN 上报 ready 并立即退出，不驻留进程。主界面顶部胶囊显示 `Set Lang on KaiHEN boot ON`。
 
 **默认关闭 / 未在 HB 里要求就绝不自动启动：**
 - 全新安装时不会创建任何插件文件或配置目录。

@@ -44,9 +44,10 @@ When ON, the plugin is at
 `sdmc:/kaihen/plugins/ns2-lang-auto/ns2-lang-auto.nso` and your target pair is
 saved in `sdmc:/switch/ns2-lang-tool/auto-lang.cfg` with `enabled = 1` (region
 is always `0..4`). After kaiHEN starts, the plugin writes the pair through
-`set:sys` using the same safe order as the app, then re-checks a few times over
-~25 seconds in case a boot-time system fallback reverted the language, and
-exits cleanly. The header pill shows `Set Lang on KaiHEN boot ON`.
+`set:sys` using the same safe order as the app (Japanese first when moving to
+Japanese, then region, then language) and verifies by reading back. On failure
+it retries up to 3 times, then signals ready to kaiHEN and exits immediately.
+The header pill shows `Set Lang on KaiHEN boot ON`.
 
 **OFF by default / never auto-starts unless requested in the app:**
 - Fresh installs do not create plugin files or config files at all.

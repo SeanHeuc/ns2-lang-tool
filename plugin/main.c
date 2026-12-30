@@ -221,46 +221,21 @@ int main(void) {
     char detail[96] = {0};
     Result last_rc = 0;
     bool ok = false;
-    for (int attempt = 0; attempt < 4; ++attempt) {
+    // Initial write + at most 3 retries on failure, then ready and exit.
+    for (int attempt = 0; attempt <= 3; ++attempt) {
         detail[0] = 0;
         last_rc = apply_once(&cfg, &step, detail, sizeof(detail));
         if (R_SUCCEEDED(last_rc)) { ok = true; break; }
         write_apply_failure(&sdcard, "apply attempt", attempt + 1,
                             step, detail, last_rc, &cfg);
-        svcSleepThread(1000000000ULL);
+        if (attempt < 3) svcSleepThread(500000000ULL);
     }
     if (ok) clear_log(&sdcard);
 
     if (ready != INVALID_HANDLE) svcSignalEvent(ready);
 
-    // Re-check a few times over ~25s to catch delayed boot-time language resets,
-    // then exit cleanly so no idle process is kept around.
-    for (int check = 0; check < 5; ++check) {
-        svcSleepThread(5000000000ULL);
-        Service set_service = {0};
-        bool diff = true;
-        if (R_SUCCEEDED(smGetService(&set_service, "set"))) {
-            uint64_t lang = 0;
-            uint32_t region = 0;
-            if (R_SUCCEEDED(read_pair(&set_service, &lang, &region)))
-                diff = (lang != pack_language(cfg.language) || region != cfg.region);
-            serviceClose(&set_service);
-        }
-        if (diff) {
-            char rdetail[96] = {0};
-            const char *rstep = NULL;
-            Result rrc = apply_once(&cfg, &rstep, rdetail, sizeof(rdetail));
-            if (R_SUCCEEDED(rrc)) {
-                clear_log(&sdcard);
-            } else {
-                write_apply_failure(&sdcard, "boot re-check", check + 1,
-                                    rstep, rdetail, rrc, &cfg);
-            }
-        }
-    }
-
     fsFsClose(&sdcard);
     fsExit();
     pluginRuntimeExit();
-    return 0;
+    return ok ? 0 : (int)last_rc;
 }

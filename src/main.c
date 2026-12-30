@@ -7,6 +7,35 @@
 #include <string.h>
 #include <switch.h>
 
+static Input stick_direction(const PadState *pad) {
+    const HidAnalogStickState l = padGetStickPos(pad, 0);
+    const HidAnalogStickState r = padGetStickPos(pad, 1);
+    const s32 lmag = (l.x < 0 ? -l.x : l.x) + (l.y < 0 ? -l.y : l.y);
+    const s32 rmag = (r.x < 0 ? -r.x : r.x) + (r.y < 0 ? -r.y : r.y);
+    const HidAnalogStickState s = lmag >= rmag ? l : r;
+    const s32 ax = s.x < 0 ? -s.x : s.x;
+    const s32 ay = s.y < 0 ? -s.y : s.y;
+    const s32 deadzone = 10000;
+    if (ax < deadzone && ay < deadzone) return (Input)-1;
+    if (ax > ay) return s.x > 0 ? INPUT_RIGHT : INPUT_LEFT;
+    return s.y > 0 ? INPUT_UP : INPUT_DOWN;
+}
+
+static Input nav_direction(const PadState *pad, u64 down) {
+    const u64 held = padGetButtons(pad);
+    const u64 mask = HidNpadButton_Up | HidNpadButton_Down |
+                     HidNpadButton_Left | HidNpadButton_Right;
+    if (held & mask) {
+        const u64 fresh = down & mask;
+        const u64 pick = fresh ? fresh : held;
+        if (pick & HidNpadButton_Up) return INPUT_UP;
+        if (pick & HidNpadButton_Down) return INPUT_DOWN;
+        if (pick & HidNpadButton_Left) return INPUT_LEFT;
+        return INPUT_RIGHT;
+    }
+    return stick_direction(pad);
+}
+
 static void display_size(u32 *width, u32 *height) {
     s32 display_w = 0, display_h = 0;
     if (R_SUCCEEDED(appletGetDefaultDisplayResolution(&display_w, &display_h)) &&
@@ -145,6 +174,10 @@ int main(void) {
     bool dirty = true;
     bool display_ok = true;
     bool fb_open = true;
+    Input nav_dir = (Input)-1;
+    u64 nav_next = 0;
+    const u64 tick_freq = armGetSystemTickFreq()
+                              ? armGetSystemTickFreq() : 19200000ULL;
     while (appletMainLoop()) {
         if (have_resolution_event && R_SUCCEEDED(eventWait(&resolution_event, 0))) {
             u32 new_width = 0, new_height = 0;
@@ -165,31 +198,54 @@ int main(void) {
         const u64 down = padGetButtonsDown(&pad);
         if (down & HidNpadButton_Plus) break;
 
-        if (down & HidNpadButton_Up) {
-            app_handle(&app, INPUT_UP);
-            dirty = true;
-        } else if (down & HidNpadButton_Down) {
-            app_handle(&app, INPUT_DOWN);
-            dirty = true;
-        } else if (down & HidNpadButton_Left) {
-            app_handle(&app, INPUT_LEFT);
-            dirty = true;
-        } else if (down & HidNpadButton_Right) {
-            app_handle(&app, INPUT_RIGHT);
-            dirty = true;
-        } else if (down & HidNpadButton_A) {
+        bool handled = false;
+        if (down & HidNpadButton_A) {
             app_handle(&app, INPUT_ACCEPT);
-            dirty = true;
+            handled = true;
         } else if (down & HidNpadButton_B) {
             app_handle(&app, INPUT_BACK);
-            dirty = true;
+            handled = true;
         } else if (down & HidNpadButton_Y) {
             app_handle(&app, INPUT_REFRESH);
-            dirty = true;
+            handled = true;
         } else if (down & HidNpadButton_X) {
             app_handle(&app, INPUT_AUTO);
-            dirty = true;
+            handled = true;
+        } else if (down & (HidNpadButton_L | HidNpadButton_ZL)) {
+            app_handle(&app, INPUT_LEFT);
+            handled = true;
+        } else if (down & (HidNpadButton_R | HidNpadButton_ZR)) {
+            app_handle(&app, INPUT_RIGHT);
+            handled = true;
+        } else if (down & (HidNpadButton_Up | HidNpadButton_Down |
+                           HidNpadButton_Left | HidNpadButton_Right)) {
+            const Input dir = nav_direction(&pad, down);
+            app_handle(&app, dir);
+            nav_dir = dir;
+            nav_next = svcGetSystemTick() + tick_freq * 350 / 1000;
+            handled = true;
         }
+
+        // Long-press auto-repeat for D-pad and both analog sticks, matching
+        // NX2-Courier's feel (350 ms initial delay, 100 ms repeat).
+        if (!handled) {
+            const Input dir = nav_direction(&pad, down);
+            const u64 now = svcGetSystemTick();
+            if (dir != nav_dir) {
+                nav_dir = dir;
+                if (dir != (Input)-1) {
+                    app_handle(&app, dir);
+                    nav_next = now + tick_freq * 350 / 1000;
+                    handled = true;
+                }
+            } else if (dir != (Input)-1 && now >= nav_next) {
+                app_handle(&app, dir);
+                nav_next = now + tick_freq * 100 / 1000;
+                handled = true;
+            }
+        }
+
+        if (handled) dirty = true;
 
         if (dirty) {
             static bool first_render = true;

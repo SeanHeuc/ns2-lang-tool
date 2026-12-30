@@ -19,8 +19,8 @@ default language.
 
 | Button | Action |
 | --- | --- |
-| ↑ / ↓ | Move in the focused list (or the Auto menu) |
-| ← / → | Switch between language and region |
+| D-pad ↑ / ↓ or left/right stick | Move in the focused list (holds auto-repeat after 350 ms) |
+| D-pad ← / → or L / ZL or R / ZR | Switch between language and region (or Auto menu options) |
 | A | Apply the selected language and region (or run the selected menu item) |
 | B | Reset the target / cancel / close a menu |
 | X | Main screen: open `Set Lang on KaiHEN boot` settings. Confirm dialog: apply now and turn `Set Lang on KaiHEN boot` ON for that target |

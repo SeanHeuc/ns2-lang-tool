@@ -750,7 +750,7 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
         x = footer_item(ui, canvas, x, y, "X", "Auto", COL_CYAN);
         x = footer_item(ui, canvas, x, y, "+", "Exit", COL_MUTED);
         font_draw(&ui->font, canvas, x + 6, y + 4,
-                  "UP/DOWN Select   LEFT/RIGHT Switch", 11, COL_DIM, 0, false);
+                  "D-pad/Stick Move   L/R Switch", 11, COL_DIM, 0, false);
         if (strcmp(status, "Ready") == 0) status_color = COL_GREEN;
         else if (strcmp(status, "Applied") == 0) status_color = COL_GREEN;
         else if (strcmp(status, "Failed") == 0) status_color = COL_RED;

@@ -34,8 +34,16 @@ typedef struct {
     bool installed;
     bool manual_flag;
     bool config_valid;
+    bool auto_enabled;
     Pair saved;
+    bool log_exists;
+    char log_preview[256];
 } AutoLangInfo;
+
+static inline bool auto_lang_info_enabled(const AutoLangInfo *info) {
+    return info->installed && info->config_valid &&
+           info->auto_enabled && !info->manual_flag;
+}
 
 typedef enum {
     SCREEN_MAIN,

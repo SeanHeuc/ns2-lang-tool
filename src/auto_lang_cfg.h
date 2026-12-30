@@ -3,16 +3,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define AUTO_LANG_CFG_VERSION 1u
+#define AUTO_LANG_CFG_VERSION 2u
 #define AUTO_LANG_PLUGIN_NAME "ns2-lang-auto"
 #define AUTO_LANG_CFG_SD_PATH "/switch/ns2-lang-tool/auto-lang.cfg"
+#define AUTO_LANG_LOG_SD_PATH "/switch/ns2-lang-tool/auto-lang.log"
 
 typedef struct {
     char magic[4];
     uint32_t version;
     char language[8];
     uint32_t region;
-    uint32_t reserved;
+    uint32_t enabled;
 } AutoLangConfig;
 
 static inline bool auto_lang_valid_language(const char *language) {
@@ -38,5 +39,6 @@ static inline bool auto_lang_config_valid(const AutoLangConfig *cfg) {
     if (!auto_lang_valid_language(cfg->language)) return false;
     // Only the 5 supported regions (0..4); never China (5) or Thailand (6).
     if (cfg->region > 4) return false;
+    if (cfg->enabled > 1) return false;
     return true;
 }

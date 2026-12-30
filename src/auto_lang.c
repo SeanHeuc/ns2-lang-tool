@@ -21,6 +21,7 @@
 #define SD_FLAGS_DIR SD_PLUGIN_DIR "/flags"
 #define SD_MANUAL_FLAG SD_FLAGS_DIR "/manual.flag"
 #define SD_TOOLBOX_JSON SD_PLUGIN_DIR "/toolbox.json"
+#define SD_AUTO_LOG "sdmc:" AUTO_LANG_LOG_SD_PATH
 
 static bool file_exists(const char *path) {
     struct stat st;
@@ -44,10 +45,25 @@ void auto_lang_read_info(AutoLangInfo *info) {
         fclose(f);
         if (got == sizeof(cfg) && auto_lang_config_valid(&cfg)) {
             info->config_valid = true;
+            info->auto_enabled = cfg.enabled == 1;
             memset(&info->saved, 0, sizeof(info->saved));
             snprintf(info->saved.language, sizeof(info->saved.language),
                      "%s", cfg.language);
             info->saved.region = cfg.region;
+        }
+    }
+
+    FILE *log = fopen(SD_AUTO_LOG, "rb");
+    if (log) {
+        info->log_exists = true;
+        const size_t got = fread(info->log_preview, 1,
+                                 sizeof(info->log_preview) - 1, log);
+        fclose(log);
+        info->log_preview[got] = '\0';
+        for (size_t i = 0; i < got; ++i) {
+            if (info->log_preview[i] == '\n') {
+                info->log_preview[i] = ' ';
+            }
         }
     }
 }
@@ -129,6 +145,7 @@ bool auto_lang_enable(Settings *settings, const Pair *target,
     memcpy(cfg.language, target->language, lang_len);
     cfg.language[lang_len] = '\0';
     cfg.region = target->region;
+    cfg.enabled = 1;
 
     FILE *cfg_file = fopen(SD_CFG, "wb");
     if (!cfg_file || fwrite(&cfg, 1, sizeof(cfg), cfg_file) != sizeof(cfg)) {
@@ -147,6 +164,7 @@ bool auto_lang_enable(Settings *settings, const Pair *target,
         fputs("{\"auto_start\": true, \"load_priority\": 50}\n", toolbox);
         fclose(toolbox);
     }
+    remove(SD_AUTO_LOG);
     debug_log("auto enabled: %s region %u", cfg.language, (unsigned)cfg.region);
 
     // Also start (or restart) the plugin now so the setting applies immediately.
@@ -182,13 +200,28 @@ bool auto_lang_disable(Settings *settings,
         fclose(toolbox);
     }
 
+    // Also mark enabled=0 in the config so the plugin refuses to apply
+    // anything even if it is started by hand.
+    FILE *cfg_file = fopen(SD_CFG, "rb+");
+    if (cfg_file) {
+        AutoLangConfig cfg = {0};
+        if (fread(&cfg, 1, sizeof(cfg), cfg_file) == sizeof(cfg) &&
+            auto_lang_config_valid(&cfg)) {
+            cfg.enabled = 0;
+            rewind(cfg_file);
+            fwrite(&cfg, 1, sizeof(cfg), cfg_file);
+        }
+        fclose(cfg_file);
+    }
+    remove(SD_AUTO_LOG);
+
     // Stops the running instance too, when HEN supports plugin actions.
     Result live_rc = run_plugin_action(settings, HenPluginAction_Stop, true);
     debug_log("auto disabled: manual.flag written, stop rc 0x%08x", (unsigned)live_rc);
     if (R_SUCCEEDED(live_rc) || live_rc == MAKERESULT(Module_Libnx, LibnxError_NotFound) ||
         live_rc == KAIHEN_RESULT_PLUGIN_UNKNOWN) {
         snprintf(message, message_size,
-                 "Auto language is disabled. The plugin will not start at boot.");
+                 "Set Lang on KaiHEN boot is OFF. The plugin will not auto-start.");
     } else {
         snprintf(message, message_size,
                  "Disabled auto-start (manual.flag written).\n"

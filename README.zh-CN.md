@@ -16,25 +16,27 @@
 | --- | --- |
 | ↑ / ↓ | 在当前列表（或自动设置菜单）移动 |
 | ← / → | 切换语言 / 区域（在菜单内也可切换选项） |
-| A | 应用所选语言和区域（在菜单内执行选中项） |
+| A | 仅立即应用所选语言和区域（在菜单内执行选中项） |
 | B | 重置目标 / 取消 / 返回 |
-| X | 打开开机自动语言（插件）设置菜单 |
+| X | 主界面：打开 `Set Lang on KaiHEN boot` 设置。确认弹窗：立即改语言，并同时打开 `Set Lang on KaiHEN boot` 设为当前目标 |
 | Y | 重新读取当前设置 |
 | + | 退出 |
 
-## 开机自动语言（kaiHEN 插件）
+## Set Lang on KaiHEN boot（kaiHEN 插件）
 
 开机自动启动及软件内立即启动/停止插件需要 **kaiHEN 1.0.0 或更新版本**。插件已直接打包在 NRO 内，只需下载 `ns2-lang-tool.nro` 一个文件即可，无需手动复制插件。
 
-1. 在主界面选好目标语言和目标区域。
-2. 按 **X** 打开自动设置菜单。
-3. 选中 **Enable / update auto setting**，按 **A** 确认。
+两种开启方式：
+- 选好语言和区域后按 **A**，在确认弹窗里按 **X**（`Apply + Boot ON`）：既立即修改当前语言/区域，又打开 `Set Lang on KaiHEN boot` 并保存这个组合。
+- 在主界面按 **X** 打开 `Set Lang on KaiHEN boot` 设置，选择 **Enable / update**。
 
-启用后程序会把内置插件安装到 `sdmc:/kaihen/plugins/ns2-lang-auto/ns2-lang-auto.nso`，并把保存的语言/区域写入 `sdmc:/switch/ns2-lang-tool/auto-lang.cfg`（区域只会写入 0..4）。之后每次 kaiHEN 完成启动都会自动拉起该插件：插件读取配置，按与主程序相同的顺序通过 `set:sys` 写入区域和语言，随后休眠待机——不占用 CPU，也不写任何日志。在软件里启用时还会立即启动（或重启）插件一次，因此不必先重启主机就能生效。
+开启后插件位于 `sdmc:/kaihen/plugins/ns2-lang-auto/ns2-lang-auto.nso`，目标组合保存在 `sdmc:/switch/ns2-lang-tool/auto-lang.cfg` 且 `enabled = 1`（区域只会写 0..4）。每次 kaiHEN 完成启动后插件会按与主程序相同的顺序写入区域和语言，并在随后约 25 秒内多次复查（防止开机阶段系统回退把语言改回去），完成后正常退出，不留常驻进程。主界面顶部胶囊显示 `Set Lang on KaiHEN boot ON`。
 
-关闭时按 **X** 选择 **Disable auto at boot**：会创建 `flags/manual.flag`（并写入带 `auto_start: false` 的 `toolbox.json` 以兼容旧版），同时停止正在运行的插件。关闭不会删除你的配置文件。
+**默认关闭 / 未在 HB 里要求就绝不自动启动：**
+- 全新安装时不会创建任何插件文件或配置目录。
+- 关闭（或从未启用）时会写入 `flags/manual.flag`（并写 `toolbox.json` 的 `auto_start: false` 兼容旧版），让 kaiHEN 开机根本不拉起插件；同时配置里的 `enabled = 0`。即使手动启动插件，只要 `enabled` 不是 1 就会立即退出、绝不改任何设置。
 
-上述插件目录和 `auto-lang.cfg` 只会在你主动启用该功能时创建，默认不会生成任何文件夹或配置。
+**失败日志：** 插件打不开服务、写设置失败、读回校验不一致或配置损坏时，会把具体失败步骤和 `Result` 码写入 `sdmc:/switch/ns2-lang-tool/auto-lang.log`；在主界面按 `X` 也能直接看到这段失败摘要。运行正常或处于关闭状态时该日志会被删除、不生成。
 
 ## 调试日志
 

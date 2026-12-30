@@ -283,13 +283,15 @@ static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
     const int version_x = 1280 - 40 - version_w;
     const int hen_x = version_x - 12 - hen_w;
 
-    const bool auto_on = state->auto_info.installed &&
-                         state->auto_info.config_valid &&
-                         !state->auto_info.manual_flag;
-    const char *auto_label = auto_on ? "AUTO ON" : "AUTO OFF";
-    pill(canvas, 480, 28, 108, 28, rgba(28, 43, 66, 255));
-    dot(canvas, 492, 39, 6, auto_on ? COL_GREEN : COL_DIM);
-    font_draw(&ui->font, canvas, 505,
+    const bool auto_on = auto_lang_info_enabled(&state->auto_info);
+    const char *auto_label = auto_on
+        ? "Set Lang on KaiHEN boot ON" : "Set Lang on KaiHEN boot OFF";
+    const int auto_text_w = font_width(&ui->font, auto_label, 11);
+    const int auto_pill_w = auto_text_w + 36;
+    const int auto_pill_x = hen_x - 12 - auto_pill_w;
+    pill(canvas, auto_pill_x, 28, auto_pill_w, 28, rgba(28, 43, 66, 255));
+    dot(canvas, auto_pill_x + 12, 39, 6, auto_on ? COL_GREEN : COL_DIM);
+    font_draw(&ui->font, canvas, auto_pill_x + 24,
               text_center_y(ui, 28, 28, 11, auto_label), auto_label, 11,
               auto_on ? COL_GREEN : COL_MUTED, 0, false);
     pill(canvas, hen_x, 28, hen_w, 28, rgba(28, 43, 66, 255));
@@ -542,10 +544,14 @@ static void draw_confirm(Ui *ui, Canvas *canvas, const AppState *state) {
               "new language on launch.", 12, COL_MUTED, w - 64, false);
     font_draw(&ui->font, canvas, x + 32, y + 294,
               "If the system UI lacks this exact pair, it uses its fallback.", 12, COL_MUTED, w - 64, false);
+    font_draw(&ui->font, canvas, x + 32, y + 318,
+              "X also turns Set Lang on KaiHEN boot ON for this target pair.",
+              12, COL_CYAN, w - 64, false);
 
     int bx = x + 32;
-    bx = footer_item(ui, canvas, bx, y + 348, "A", "Apply", COL_CYAN);
-    footer_item(ui, canvas, bx, y + 348, "B", "Cancel", COL_MUTED);
+    bx = footer_item(ui, canvas, bx, y + 354, "A", "Apply", COL_CYAN);
+    bx = footer_item(ui, canvas, bx, y + 354, "X", "Apply + Boot ON", COL_CYAN);
+    footer_item(ui, canvas, bx, y + 354, "B", "Cancel", COL_MUTED);
 }
 
 static void draw_auto_row(Ui *ui, Canvas *canvas, int x, int y, int w,
@@ -566,21 +572,19 @@ static void draw_auto(Ui *ui, Canvas *canvas, const AppState *state) {
     dim(canvas);
     const int w = 880, h = 540;
     const int x = (1280 - w) / 2, y = (720 - h) / 2;
-    const bool enabled = state->auto_info.installed &&
-                         state->auto_info.config_valid &&
-                         !state->auto_info.manual_flag;
+    const bool enabled = auto_lang_info_enabled(&state->auto_info);
     card(canvas, x, y, w, h, enabled ? COL_GREEN : COL_FOCUS);
     rect(canvas, x + 18, y + 1, w - 36, 2, enabled ? COL_GREEN : COL_CYAN);
 
-    font_draw(&ui->font, canvas, x + 32, y + 22, "Auto language at startup",
+    font_draw(&ui->font, canvas, x + 32, y + 22, "Set Lang on KaiHEN boot",
               23, COL_TEXT, 0, true);
     font_draw(&ui->font, canvas, x + 32, y + 56,
-              "A kaiHEN plugin applies the saved language and region when kaiHEN starts.",
+              "OFF unless enabled here. OFF means the plugin never auto-starts or writes settings.",
               12, COL_MUTED, 0, false);
 
     const int bx = x + 32, bw = w - 64;
     round_rect(canvas, bx, y + 84, bw, 108, 12, COL_PANEL2);
-    const char *status_text = enabled ? "Enabled" : "Disabled";
+    const char *status_text = enabled ? "ON" : "OFF";
     if (!enabled && state->auto_info.installed && state->auto_info.manual_flag)
         status_text = "Disabled (flags/manual.flag)";
     font_draw(&ui->font, canvas, bx + 16, y + 96, "Status:", 13, COL_MUTED, 0, false);
@@ -612,18 +616,24 @@ static void draw_auto(Ui *ui, Canvas *canvas, const AppState *state) {
 
     const int row_x = x + 32, row_w = w - 64;
     draw_auto_row(ui, canvas, row_x, y + 236, row_w,
-                  "Enable / update auto setting",
-                  "Installs the plugin, saves the target above, and starts it now.",
+                  "Enable / update Set Lang on KaiHEN boot",
+                  "Installs plugin, saves target above (enabled=1), and starts it now.",
                   true, state->auto_focus == 0);
     draw_auto_row(ui, canvas, row_x, y + 298, row_w,
-                  "Disable auto at boot",
-                  "Writes flags/manual.flag and stops the running plugin.",
+                  "Disable (keep plugin from auto-starting)",
+                  "Writes flags/manual.flag + enabled=0 and stops a running instance.",
                   true, state->auto_focus == 1);
 
     if (state->auto_message[0]) {
         dot(canvas, x + 34, y + 374, 8, state->auto_ok ? COL_GREEN : COL_RED);
         font_draw(&ui->font, canvas, x + 50, y + 368, state->auto_message, 12,
                   state->auto_ok ? COL_GREEN : COL_RED, w - 82, false);
+    } else if (state->auto_info.log_exists) {
+        font_draw(&ui->font, canvas, x + 34, y + 368,
+                  "Last plugin failure (sdmc:/switch/ns2-lang-tool/auto-lang.log):",
+                  12, COL_YELLOW, w - 68, true);
+        font_draw(&ui->font, canvas, x + 34, y + 392,
+                  state->auto_info.log_preview, 11, COL_SOFT, w - 68, false);
     }
 }
 
@@ -705,6 +715,7 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
     switch (state->screen) {
     case SCREEN_CONFIRM:
         x = footer_item(ui, canvas, x, y, "A", "Apply", COL_CYAN);
+        x = footer_item(ui, canvas, x, y, "X", "Apply + Boot ON", COL_CYAN);
         footer_item(ui, canvas, x, y, "B", "Cancel", COL_MUTED);
         status = "Confirm changes";
         status_color = COL_YELLOW;
@@ -726,11 +737,9 @@ static void draw_footer(Ui *ui, Canvas *canvas, const AppState *state) {
     case SCREEN_AUTO:
         x = footer_item(ui, canvas, x, y, "A", "Run selected", COL_CYAN);
         footer_item(ui, canvas, x, y, "B", "Back", COL_MUTED);
-        status = state->auto_info.installed && state->auto_info.config_valid &&
-                         !state->auto_info.manual_flag
-                     ? "Auto: enabled" : "Auto: disabled";
-        status_color = state->auto_info.installed && state->auto_info.config_valid &&
-                               !state->auto_info.manual_flag
+        status = auto_lang_info_enabled(&state->auto_info)
+                     ? "Boot auto: ON" : "Boot auto: OFF";
+        status_color = auto_lang_info_enabled(&state->auto_info)
                            ? COL_GREEN : COL_MUTED;
         break;
     case SCREEN_MAIN:

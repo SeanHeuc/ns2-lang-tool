@@ -253,7 +253,7 @@ static bool move_to(App *app, const Pair *target, Pair *working,
     return true;
 }
 
-static void apply(App *app) {
+static void apply(App *app, bool with_auto) {
     char error[192] = {0};
     const Pair before = app->state.current;
     const Pair target = app->state.target;
@@ -324,6 +324,29 @@ static void apply(App *app) {
                  "until they reload. Games read the new language on launch.",
                  before_text, after_text);
         debug_log("apply ok");
+
+        if (with_auto) {
+            char auto_msg[384] = {0};
+            const bool auto_ok = auto_lang_enable(app->settings, &after,
+                                                  auto_msg, sizeof(auto_msg));
+            auto_lang_read_info(&app->state.auto_info);
+            size_t used = strlen(app->state.result_detail);
+            if (used < sizeof(app->state.result_detail) - 1) {
+                snprintf(app->state.result_detail + used,
+                         sizeof(app->state.result_detail) - used,
+                         "\n\n%s\n%s", auto_msg,
+                         auto_ok ? "Failure log (if boot fails): sdmc:/switch/ns2-lang-tool/auto-lang.log"
+                                 : "Boot auto was not enabled.");
+            }
+            if (auto_ok) {
+                snprintf(app->state.result_title, sizeof(app->state.result_title),
+                         "Applied; Set Lang on KaiHEN boot ON");
+            } else {
+                app->state.result_ok = false;
+                snprintf(app->state.result_title, sizeof(app->state.result_title),
+                         "Language applied; boot auto failed");
+            }
+        }
     } else {
         char original_error[192];
         snprintf(original_error, sizeof(original_error), "%s", error[0] ? error : "unknown error");
@@ -425,7 +448,9 @@ void app_handle(App *app, Input input) {
 
     if (app->state.screen == SCREEN_CONFIRM) {
         if (input == INPUT_ACCEPT) {
-            apply(app);
+            apply(app, false);
+        } else if (input == INPUT_AUTO) {
+            apply(app, true);
         } else if (input == INPUT_BACK) {
             app->state.screen = SCREEN_MAIN;
             snprintf(app->state.status, sizeof(app->state.status), "Cancelled");

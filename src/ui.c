@@ -284,12 +284,18 @@ static void draw_header(Ui *ui, Canvas *canvas, const AppState *state) {
     const int hen_x = version_x - 12 - hen_w;
 
     const bool auto_on = auto_lang_info_enabled(&state->auto_info);
-    const char *auto_label = auto_on
-        ? "Set Lang on KaiHEN boot ON" : "Set Lang on KaiHEN boot OFF";
+    char auto_label[128];
+    if (auto_on) {
+        snprintf(auto_label, sizeof(auto_label), "Set Lang on KaiHEN boot: %s",
+                 language_native(ui, state->auto_info.saved.language));
+    } else {
+        snprintf(auto_label, sizeof(auto_label), "Set Lang on KaiHEN boot: OFF");
+    }
     const int auto_text_w = font_width(&ui->font, auto_label, 11);
     const int auto_pill_w = auto_text_w + 36;
     const int auto_pill_x = hen_x - 12 - auto_pill_w;
-    pill(canvas, auto_pill_x, 28, auto_pill_w, 28, rgba(28, 43, 66, 255));
+    pill(canvas, auto_pill_x, 28, auto_pill_w, 28,
+         auto_on ? rgba(28, 43, 66, 255) : rgba(22, 32, 50, 255));
     dot(canvas, auto_pill_x + 12, 39, 6, auto_on ? COL_GREEN : COL_DIM);
     font_draw(&ui->font, canvas, auto_pill_x + 24,
               text_center_y(ui, 28, 28, 11, auto_label), auto_label, 11,

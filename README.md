@@ -47,7 +47,9 @@ is always `0..4`). After kaiHEN starts, the plugin writes the pair through
 `set:sys` using the same safe order as the app (Japanese first when moving to
 Japanese, then region, then language) and verifies by reading back. On failure
 it retries up to 3 times, then signals ready to kaiHEN and exits immediately.
-The header pill shows `Set Lang on KaiHEN boot ON`.
+The header pill shows `Set Lang on KaiHEN boot: <saved language>` (for
+example `Set Lang on KaiHEN boot: 简体中文`) when ON, and
+`Set Lang on KaiHEN boot: OFF` in muted grey when OFF.
 
 **OFF by default / never auto-starts unless requested in the app:**
 - Fresh installs do not create plugin files or config files at all.
